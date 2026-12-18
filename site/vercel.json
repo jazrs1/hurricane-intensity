@@ -3,8 +3,7 @@
   "git": {
     "deploymentEnabled": {
       "**": false,
-      "main": true,
-      "site/v2-public": true
+      "main": true
     }
   }
 }
