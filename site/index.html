@@ -559,6 +559,8 @@
     <span aria-hidden="true">&middot;</span>
     <a href="#gradcam">Attention</a>
     <span aria-hidden="true">&middot;</span>
+    <a href="#v2">v2</a>
+    <span aria-hidden="true">&middot;</span>
     <a href="https://github.com/jazrs1/hurricane-intensity">Code</a>
   </nav>
 
@@ -568,7 +570,7 @@
 
   <p class="standfirst">Trained on 2,081 storm-centered crops from 19 Atlantic storms between 2018 and 2024, after removing frames with missing data, labeled against the NOAA best track, and tested once on the 2025 season.</p>
 
-  <p class="v2-note">v2 &mdash; a research version &mdash; is in progress.</p>
+  <p class="v2-note">v2, a research version on 304 storms, is out: <a href="#v2">retrieving similar past storms versus predicting directly</a>.</p>
 
   <div class="metrics">
     <div class="metric">
@@ -832,6 +834,54 @@
       <img class="gradcam-legend" src="figures/gradcam_legend.png" alt="Color scale: plasma, transparent below a CAM value of 0.5, ramping through rose to bright yellow at 1.0." width="760" height="76">
       <p class="caption">Ensemble of ten networks. These are the same four frames as above, with the same color scale and threshold. Attribution again sits on the central deep convection, in a smaller region than the original model's.</p>
     </figure>
+  </section>
+
+  <section id="v2">
+    <span class="label kicker">v2 &middot; research version &middot; December 2026</span>
+    <h2>v2: retrieving similar past storms versus predicting directly</h2>
+    <p class="lead">For v2 I widened the data to 304 Atlantic and East Pacific storms from 2017 to 2025 and asked a research question: is it better to find the most similar past storms and average what happened to them, or to have the network predict the answer directly? The rules for every test were written down before it ran, and the 2024&ndash;2025 storms were opened once, at the end.</p>
+    <p><a href="https://github.com/jazrs1/tc-analogs-public">Code, rules and results on GitHub</a> &middot; <a href="https://github.com/jazrs1/tc-analogs-public/blob/main/report/tc_analogs_report.pdf">Technical report (PDF, not peer-reviewed)</a></p>
+
+    <div class="metrics">
+      <div class="metric">
+        <span class="v">7.79 kt</span>
+        <span class="k label">current intensity, v1 recipe retrained on the v2 storms</span>
+      </div>
+      <div class="metric">
+        <span class="v">&minus;1.50 kt</span>
+        <span class="k label">24-hour change: retrieval minus direct prediction, test</span>
+      </div>
+      <div class="metric">
+        <span class="v">7 of 7</span>
+        <span class="k label">held-out seasons won by retrieval, 2017&ndash;2023</span>
+      </div>
+    </div>
+
+    <h3 class="subhead">Better data</h3>
+    <p>My v1 recipe, a single-frame ResNet-18, retrained on the 2017&ndash;2022 storms of the new set, estimates current intensity with an average error of 7.79 knots on the 2024&ndash;2025 test storms: 530 best-track times from 43 storms, averaged over three training seeds (7.72, 7.53 and 8.11). The v1 ensemble above scored 9.78 knots on the six 2025 Atlantic storms. The storms, the test frames and the training data all differ, so the two numbers are not a head-to-head comparison.</p>
+
+    <h3 class="subhead">Analog retrieval versus direct regression</h3>
+    <p>One network, trained to predict how much a storm's wind will change over the next 24 hours, is read out two ways: its own prediction, or the weighted average change of its 50 most similar past cases in the network's feature space, at most one per storm. On the 2024&ndash;2025 test storms, retrieval had the lower error: 13.47 against 14.97 knots, a difference of 1.50 knots (95% interval 0.78 to 2.29). Before that, holding out each season from 2017 to 2023 in turn, retrieval won in all seven seasons, by 1.74 knots overall. Most of the test gain came from East Pacific storms; the Atlantic storms alone are not conclusive.</p>
+
+    <table>
+      <thead>
+        <tr><th>Test</th><th>Retrieval minus direct (kt), 95% interval</th><th>Passed</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Held-out seasons, 2017&ndash;2023 (won 7 of 7)</td><td>&minus;1.74<br>(&minus;2.21 to &minus;1.29)</td><td>Yes</td></tr>
+        <tr><td>Test storms, 2024&ndash;2025</td><td>&minus;1.50<br>(&minus;2.29 to &minus;0.78)</td><td>Yes</td></tr>
+      </tbody>
+    </table>
+    <p class="caption">Average error of the 24-hour intensity change; negative means retrieval was better. The interval comes from resampling whole storms. A test passes only if the whole interval is below zero.</p>
+
+    <h3 class="subhead">What didn&rsquo;t work</h3>
+    <ul class="learned">
+      <li><strong>The standard statistical model is still better.</strong> SHIPS-IR, a model built on environmental measurements such as wind shear and ocean heat, had lower error on the test storms than any of the satellite-only methods (11.72 knots, against 13.29 for retrieval on the same cases), and adding the similar-storm forecasts to it did not help (11.87). NHC&rsquo;s official forecasts were far better than all of them, at 8.34 knots.</li>
+      <li><strong>Retrieval misses rapid intensification.</strong> Averaging 50 past cases pulls extreme forecasts toward the middle. On the 44 test cases that strengthened by 30 knots or more in a day, retrieval was off by 27 to 29 knots, worse than the direct prediction at 23.</li>
+      <li><strong>The second planned test failed.</strong> Whether retrieval estimates current intensity better than my v1 recipe: on the test storms it did not (8.08 against 7.79 knots), although it had passed narrowly in the season-by-season check.</li>
+      <li><strong>The special loss function didn&rsquo;t clearly help.</strong> A loss designed to make similar storms sit close together (PDAL) gave no clear advantage over an ordinary network&rsquo;s features when tuning on 2023. On the test storms it was slightly ahead, but that comparison was not planned in advance.</li>
+      <li><strong>Gains on the tuning season didn&rsquo;t last.</strong> I tuned everything on the 2023 season, and some improvements seen there, such as adding the similar-storm forecasts to SHIPS-IR, disappeared when each season was held out in turn. That is why each test&rsquo;s rule was written down before it ran.</li>
+    </ul>
   </section>
 
   <footer>
