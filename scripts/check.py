@@ -52,9 +52,10 @@ CHECKOUT_ROOT = Path(__file__).resolve().parents[1]
 CHECKOUT_SRC = CHECKOUT_ROOT / "src"
 MAIN_SHA = "fbb39c4"  # I6: main and origin/main are this commit, or a descendant of it as checked below
 # I6: the reviewed sites, oldest first: 0f54536 (PR #47), 7092cf1 (PR #48, ensemble Grad-CAM), 097ba93 (v1 cleanup,
-# approved by John 2026-11-12), b6d2c46 (v2 section, approved by John 2026-12-17). site/ at HEAD must be the last one's
+# approved by John 2026-11-12), b6d2c46 (v2 section, approved by John 2026-12-17),
+# fa30319 (v2 by-basin and PDAL wording, approved by John 2026-12-19). site/ at HEAD must be the last one's
 # tree exactly; main and origin/main may carry any.
-REVIEWED_SITE_SHAS = ("0f54536", "7092cf1", "097ba93", "b6d2c46")
+REVIEWED_SITE_SHAS = ("0f54536", "7092cf1", "097ba93", "b6d2c46", "fa30319")
 
 # I1: the protected files (FEATURES.md). Their expected hashes come from COORDINATOR.md, never from this repo.
 PROTECTED_PATHS = [
