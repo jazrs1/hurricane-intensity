@@ -18,7 +18,8 @@ or, with --skip-existing, already present).
 
 A storm with samples whose scan exists but could not be downloaded or cropped
 is "incomplete": it is listed, the exit code is 1, and --skip-existing
-rebuilds it instead of accepting the gap.
+rebuilds it instead of accepting the gap. When a scan is bad for good, add
+--accept-failed to keep the storm as it is.
 """
 
 from __future__ import annotations
@@ -55,6 +56,11 @@ def parse_args() -> argparse.Namespace:
             "Skip a storm if it already has a non-empty manifest.csv under "
             "--out-root/<ATCF_ID>/ instead of rebuilding it."
         ),
+    )
+    p.add_argument(
+        "--accept-failed",
+        action="store_true",
+        help="Treat storms with undownloadable or uncroppable scans as built (they stay marked crop_failed).",
     )
     # Pass-through pipeline options, same as build_dataset.py -- applied
     # uniformly to every storm in the batch.
@@ -157,7 +163,7 @@ def main() -> None:
         existing_manifest = out_root / atcf_id / "manifest.csv"
         if args.skip_existing and existing_manifest.exists():
             n_total, n_matched, offsets = manifest_stats(existing_manifest)
-            if n_total > 0 and not failed_crops(existing_manifest):
+            if n_total > 0 and (args.accept_failed or not failed_crops(existing_manifest)):
                 print(f"\n=== {atcf_id}: skipping (existing manifest found) ===")
                 print(f"  manifest: {existing_manifest}")
                 results.append(
@@ -191,7 +197,7 @@ def main() -> None:
         n_failed = failed_crops(manifest_path)
         results.append(
             BatchResult(
-                atcf_id, "incomplete" if n_failed else "built",
+                atcf_id, "incomplete" if n_failed and not args.accept_failed else "built",
                 detail=f"{n_failed} scans could not be downloaded or cropped" if n_failed else "", n_total=n_total, n_matched=n_matched, offsets_min=offsets
             )
         )

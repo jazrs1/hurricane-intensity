@@ -9,6 +9,7 @@ FEATURES.md. A file whose hash is wrong at the source stops the run before anyth
 file is never overwritten. Exits 1 on any problem.
 """
 import argparse
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -62,7 +63,9 @@ def main(argv=None):
                 print(f"kept the earlier {path} as {old.name}")
             if not target.exists():
                 target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(root / path, target)
+                partial = target.with_name(target.name + ".partial")  # an interrupted copy never looks finished
+                shutil.copy2(root / path, partial)
+                os.replace(partial, target)
     bad = problems(dest, files)
     if bad:
         raise SystemExit("the backup is NOT good:\n  " + "\n  ".join(bad))

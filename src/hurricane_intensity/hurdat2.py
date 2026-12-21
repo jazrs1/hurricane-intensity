@@ -143,8 +143,14 @@ def download_hurdat2(
     cache_path.parent.mkdir(parents=True, exist_ok=True)
     partial = cache_path.with_name(cache_path.name + ".partial")
     partial.write_text(resp.text, encoding="utf-8")
-    keep_previous(cache_path)
-    os.replace(partial, cache_path)
+    backup = keep_previous(cache_path)
+    try:
+        os.replace(partial, cache_path)
+    except OSError:  # e.g. the file is open in another program on Windows: the old one is still in place
+        partial.unlink(missing_ok=True)
+        if backup:
+            backup.unlink(missing_ok=True)
+        raise
     meta_path.write_text(
         json.dumps(
             {

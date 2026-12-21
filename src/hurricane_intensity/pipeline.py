@@ -8,12 +8,15 @@ goes_index.py, projection.py, and crop.py all work standalone.
 from __future__ import annotations
 
 import logging
+import socket
 import time
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from botocore.exceptions import ConnectionError as BotoConnectionError
+from botocore.exceptions import HTTPClientError
 from tqdm import tqdm
 
 from . import config, crop, goes_index, hurdat2
@@ -27,12 +30,15 @@ RETRY_DELAYS_S = (2, 10, 30)
 CROP_FAILED = "crop_failed"
 
 
+NETWORK_ERRORS = (BotoConnectionError, HTTPClientError, ConnectionError, TimeoutError, socket.gaierror)
+
+
 def with_retry(fn, *args, **kwargs):
-    """fn(*args, **kwargs), retried after RETRY_DELAYS_S; the last exception propagates."""
+    """fn(*args, **kwargs), retried after RETRY_DELAYS_S on a network error; any other error propagates at once."""
     for delay in RETRY_DELAYS_S:
         try:
             return fn(*args, **kwargs)
-        except Exception as e:
+        except NETWORK_ERRORS as e:
             logger.warning("%s: %s; retrying in %s s", type(e).__name__, e, delay)
             time.sleep(delay)
     return fn(*args, **kwargs)

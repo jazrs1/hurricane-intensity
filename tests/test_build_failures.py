@@ -61,6 +61,15 @@ def test_a_transient_failure_is_retried(build):
     assert calls == ["scan-00"] * 3 + ["scan-06", "scan-12"]
 
 
+def test_a_bad_scan_is_not_retried(build):
+    calls = []
+
+    def process(client, key, *a, **kw):
+        calls.append(key)
+        raise ValueError("corrupt file")
+    assert build(process)["match_status"].tolist() == ["crop_failed"] * 3 and len(calls) == 3
+
+
 def test_batch_rebuilds_an_incomplete_storm_and_exits_1(tmp_path, monkeypatch, capsys):
     spec = importlib.util.spec_from_file_location("build_batch", ROOT / "scripts" / "build_batch.py")
     bb = importlib.util.module_from_spec(spec)
@@ -78,6 +87,9 @@ def test_batch_rebuilds_an_incomplete_storm_and_exits_1(tmp_path, monkeypatch, c
     monkeypatch.setattr(sys, "argv", ["build_batch.py", STORM, "--skip-existing", "--out-root", str(tmp_path)])
     with pytest.raises(SystemExit) as e:
         bb.main()
+    monkeypatch.setattr(sys, "argv", [*sys.argv, "--accept-failed"])
+    bb.main()  # accepted as it is
+    monkeypatch.setattr(sys, "argv", sys.argv[:-1])
     assert e.value.code == 1 and "incomplete (1/2 matched)" in capsys.readouterr().out
     bb.main()  # not skipped: the gap is rebuilt
     bb.main()  # complete now: skipped

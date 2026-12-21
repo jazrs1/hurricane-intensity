@@ -695,9 +695,10 @@ def f1_sections(main_root, coordinator_md, full):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--repo-root", help="main checkout holding data/, models/ and results/ (default: from git)")
-    p.add_argument("--full", action="store_true", help="F1 FULL: every test, slow ones included, and the evaluate.py smoke run (merges require it)")
-    p.add_argument("--e2e", action="store_true", help="instead of F1, run the E2E_CASES (Michael GOES-16, Dora GOES-18): download, build, predict")
-    p.add_argument("--portable", action="store_true", help="only the checks that need no data/, models/ or COORDINATOR.md (fresh clones, Linux, macOS)")
+    only = p.add_mutually_exclusive_group()
+    only.add_argument("--full", action="store_true", help="F1 FULL: every test, slow ones included, and the evaluate.py smoke run (merges require it)")
+    only.add_argument("--e2e", action="store_true", help="instead of F1, run the E2E_CASES (Michael GOES-16, Dora GOES-18): download, build, predict")
+    only.add_argument("--portable", action="store_true", help="only the checks that need no data/, models/ or COORDINATOR.md (fresh clones, Linux, macOS)")
     p.add_argument("--gitignore-target", help="run only the gitignore section, against this repo")
     p.add_argument("--coordinator-md", help="file holding the protected-hash block (default: <main root>/COORDINATOR.md)")
     args = p.parse_args()
