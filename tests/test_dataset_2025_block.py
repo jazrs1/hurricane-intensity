@@ -180,9 +180,12 @@ def test_manifest_naming_spent_storm_refused(processed_root, case):
     assert_refused(processed_root, ["ZZ042025"])
 
 
+backslash_paths = pytest.mark.skipif(sys.platform != "win32", reason="a backslash is a path separator only on Windows")
+
+
 # --- __getitem__ guard ----------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("prefix", ["AL042025/", "al042025\\", "./AL042025/", "../processed/AL042025/",
+@pytest.mark.parametrize("prefix", ["AL042025/", pytest.param("al042025\\", marks=backslash_paths), "./AL042025/", "../processed/AL042025/",
                                     pytest.param("AL042025./", marks=needs_windows)],
                          ids=["plain", "lower-backslash", "dot-slash", "parent", "trailing-dot"])
 def test_getitem_refuses_spent_row_after_df_replaced(processed_root, prefix):

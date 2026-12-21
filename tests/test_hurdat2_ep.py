@@ -59,7 +59,7 @@ def served():
 
 
 @pytest.fixture(autouse=True)
-def env(tmp_path, monkeypatch, served, main_root):
+def env(tmp_path, monkeypatch, served, real_atlantic):
     interim = tmp_path / "data" / "interim"
     interim.mkdir(parents=True)
     atlantic = interim / "hurdat2_atlantic.txt"
@@ -78,11 +78,10 @@ def env(tmp_path, monkeypatch, served, main_root):
 
     import requests
     monkeypatch.setattr(requests, "get", fake_get)
-    protected = main_root / "data" / "interim" / "hurdat2_atlantic.txt"
-    before = (sha(atlantic), sha(protected))
-    assert before[1].startswith(ATLANTIC_PIN)
+    before = (sha(atlantic), real_atlantic and sha(real_atlantic))
+    assert real_atlantic is None or before[1].startswith(ATLANTIC_PIN)
     yield interim
-    assert (sha(atlantic), sha(protected)) == before, "an Atlantic HURDAT2 cache changed"
+    assert (sha(atlantic), real_atlantic and sha(real_atlantic)) == before, "an Atlantic HURDAT2 cache changed"
 
 
 # --- the EP cache path ----------------------------------------------------------------------------

@@ -5,6 +5,10 @@
     .venv\\Scripts\\python.exe scripts\\check.py --full     # F1 FULL: every test, and the smoke run (merges)
     .venv\\Scripts\\python.exe scripts\\check.py --e2e      # F2/F3: downloads one GOES-16 and one GOES-18 scan
     .venv\\Scripts\\python.exe scripts\\check.py --gitignore-target <repo>   # only the gitignore section
+    python scripts/check.py --portable                     # a clone without data/, models/ or COORDINATOR.md
+
+--portable is for any machine that isn't the main checkout: the tests that need no local data, and this
+checkout's .gitignore. It says nothing about the protected files, so it never stands in for FAST or --full.
 
 Protected files, data/ and models/ are gitignored and exist only in the main checkout, so they are
 resolved against it (the parent of git's common dir, or --repo-root), even when this runs from a
@@ -26,7 +30,7 @@ check_e2e refuses to run if the two differ. Each section prints the src it impor
 FAST (the default) runs the protected hashes, the tests not marked `slow` (pyproject.toml: the list
 invariants and the unit tests), git I3/I6 and the gitignore check. --full runs everything F1 ran before
 the split: every test, slow ones included, the evaluate.py smoke run and the hashes again after it. The
-last line names the mode (FAST, FULL, E2E or GITIGNORE), so a fast run can't pass for the merge check.
+last line names the mode (FAST, FULL, E2E, PORTABLE or GITIGNORE), so a fast run can't pass for the merge check.
 A test is marked slow if it took 1 s or more on the reference machine (F-34). --full prints a WARNING
 (it never fails) naming any unmarked test of 1.5 s or more (WARN_S, above the 1 s rule so that jitter
 at the threshold stays quiet), from pytest's --durations.
@@ -255,7 +259,10 @@ def unmarked_slow(durations_stdout, slow_ids):
 
 
 def check_pytest(main_root, full):
-    env = checkout_env(HC_MAIN_ROOT=str(main_root))
+    """main_root None (--portable): HC_MAIN_ROOT is unset, so tests that read data/ skip where it is absent."""
+    env = checkout_env(**({"HC_MAIN_ROOT": str(main_root)} if main_root else {}))
+    if not main_root:
+        env.pop("HC_MAIN_ROOT", None)
     # FULL also asks for every duration of WARN_S or more, to warn about tests FAST runs but shouldn't.
     extra = ["--durations=0", f"--durations-min={WARN_S}"] if full else []
     r = subprocess.run(pytest_command(full) + extra, cwd=CHECKOUT_ROOT, env=env, capture_output=True, text=True)
@@ -690,16 +697,21 @@ def main():
     p.add_argument("--repo-root", help="main checkout holding data/, models/ and results/ (default: from git)")
     p.add_argument("--full", action="store_true", help="F1 FULL: every test, slow ones included, and the evaluate.py smoke run (merges require it)")
     p.add_argument("--e2e", action="store_true", help="instead of F1, run the E2E_CASES (Michael GOES-16, Dora GOES-18): download, build, predict")
+    p.add_argument("--portable", action="store_true", help="only the checks that need no data/, models/ or COORDINATOR.md (fresh clones, Linux, macOS)")
     p.add_argument("--gitignore-target", help="run only the gitignore section, against this repo")
     p.add_argument("--coordinator-md", help="file holding the protected-hash block (default: <main root>/COORDINATOR.md)")
     args = p.parse_args()
 
     t0 = time.perf_counter()
-    mode = "GITIGNORE" if args.gitignore_target else "E2E" if args.e2e else "FULL" if args.full else "FAST"
+    mode = "GITIGNORE" if args.gitignore_target else "PORTABLE" if args.portable else "E2E" if args.e2e else "FULL" if args.full else "FAST"
     print(f"mode:      {mode}" + ("  (merges require --full)" if mode == "FAST" else ""))
     if args.gitignore_target:
         print(f"gitignore target: {Path(args.gitignore_target).resolve()}")
         failed = run_sections([("gitignore", lambda: check_gitignore(args.gitignore_target))])
+    elif args.portable:
+        print(f"checkout:  {CHECKOUT_ROOT}\nNOT checked: protected hashes, data/, models/, git I3/I6 (main checkout only)")
+        failed = run_sections([("pytest", lambda: check_pytest(None, False)),
+                               ("gitignore", lambda: check_gitignore(CHECKOUT_ROOT))])
     else:
         main_root = find_main_root(args.repo_root)
         coordinator_md = Path(args.coordinator_md).resolve() if args.coordinator_md else main_root / "COORDINATOR.md"

@@ -84,7 +84,7 @@ def manifest(path, sid, start, freq, n):
 
 
 @pytest.fixture(autouse=True)
-def env(tmp_path, monkeypatch, main_root):
+def env(tmp_path, monkeypatch, real_atlantic):
     interim = tmp_path / "data" / "interim"
     interim.mkdir(parents=True)
     atlantic = interim / "hurdat2_atlantic.txt"
@@ -123,11 +123,10 @@ def env(tmp_path, monkeypatch, main_root):
             "--processed-root", str(processed), "--excluded-crops", str(lists / "excluded.txt"),
             "--satellite", "noaa-goes18", "--out", str(out / "storms_train_e3.txt"),
             "--record", str(out / "record.json")]
-    protected = main_root / "data" / "interim" / "hurdat2_atlantic.txt"
-    before = (sha(atlantic), sha(protected))
-    assert before[1].startswith("ee35819cba2b61ab")
+    before = (sha(atlantic), real_atlantic and sha(real_atlantic))
+    assert real_atlantic is None or before[1].startswith("ee35819cba2b61ab")
     yield {"argv": argv, "out": out, "nepac": ep}
-    assert (sha(atlantic), sha(protected)) == before, "an Atlantic HURDAT2 cache changed"
+    assert (sha(atlantic), real_atlantic and sha(real_atlantic)) == before, "an Atlantic HURDAT2 cache changed"
 
 
 def run(env):

@@ -51,7 +51,7 @@ def sha(path):
 
 
 @pytest.fixture(autouse=True)
-def env(tmp_path, monkeypatch, main_root):
+def env(tmp_path, monkeypatch, real_atlantic):
     interim = tmp_path / "data" / "interim"
     interim.mkdir(parents=True)
     atlantic = interim / "hurdat2_atlantic.txt"
@@ -70,11 +70,10 @@ def env(tmp_path, monkeypatch, main_root):
     monkeypatch.setattr(hurdat2, "download_hurdat2", no_download)
     import requests
     monkeypatch.setattr(requests, "get", no_download)
-    protected = main_root / "data" / "interim" / "hurdat2_atlantic.txt"
-    before = (sha(atlantic), sha(protected))
-    assert before[1].startswith("ee35819cba2b61ab")
+    before = (sha(atlantic), real_atlantic and sha(real_atlantic))
+    assert real_atlantic is None or before[1].startswith("ee35819cba2b61ab")
     yield ep
-    assert (sha(atlantic), sha(protected)) == before, "an Atlantic HURDAT2 cache changed"
+    assert (sha(atlantic), real_atlantic and sha(real_atlantic)) == before, "an Atlantic HURDAT2 cache changed"
 
 
 def load_concurrency():
