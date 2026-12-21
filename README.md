@@ -160,15 +160,27 @@ python -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements-dev.txt -e .
 ```
 
-PyTorch, torchvision and matplotlib are not pinned in `requirements.txt`;
-install them for your platform.
+On Linux or macOS the interpreter is `.venv/bin/python`. PyTorch,
+torchvision and matplotlib are not pinned in `requirements.txt`; install them
+for your platform (the tests were last run with torch 2.11.0, torchvision
+0.26.0 and matplotlib 3.11.2).
+
+Check the clone with the tests that need no local data:
+
+```
+python scripts/check.py --portable
+```
 
 Data is not committed. `scripts/build_batch.py --ids-file <list>` rebuilds
 crops from public NOAA sources for the storms in a list; the header of each
 `storms_*.txt` file says how it was built (the ten storms added to reach
-the 19-storm training set use 3-hourly sampling).
+the 19-storm training set use 3-hourly sampling). A build that could not
+download a scan says so and exits 1; run it again with `--skip-existing`.
+NOAA revises HURDAT2, so labels rebuilt later can differ slightly from the
+ones used here.
 
-`scripts/check.py` runs the repository's invariant checks:
+On the machine that holds `data/` and the trained weights, `scripts/check.py`
+also checks the protected files:
 
 ```
 .venv\Scripts\python.exe scripts\check.py          # FAST: under 3 minutes, no network
@@ -193,4 +205,6 @@ Where the numbers in this README come from: the 2025 test is
 learned" are in `results/storms/`, `results/variety/` and
 `results/imbalance/`, each with a `findings.md`.
 
-v2 — a research version — is in progress.
+A second version asks whether similar past storms predict the next 24 hours of
+intensity change better than direct regression:
+[tc-analogs-public](https://github.com/jazrs1/tc-analogs-public).
