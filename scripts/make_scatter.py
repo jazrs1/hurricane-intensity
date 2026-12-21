@@ -16,7 +16,9 @@ AMBER = "#7D5F33"
 
 ROOT = Path(__file__).resolve().parent.parent
 CSV = ROOT / "results" / "heldout_predictions.csv"
-OUT_DIR = ROOT / "site" / "figures"
+# Not site/figures: the page shows the ensemble (scripts/export_site_v2.py), and these are the original single
+# model's predictions under the same file names.
+OUT_DIR = ROOT / "results" / "site_figures" / "single_model"
 
 df = pd.read_csv(CSV)
 fix = df[~df["is_interpolated"]]

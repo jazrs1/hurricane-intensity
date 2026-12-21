@@ -25,7 +25,8 @@ from hurricane_intensity.splits import load_splits  # noqa: E402
 
 HOLDOUT_STORMS = load_splits()[2]
 PROCESSED_ROOT = REPO_ROOT / "data" / "processed"
-PREDICTIONS_CSV = REPO_ROOT / "results" / "heldout_predictions.csv"
+# The frozen ensemble, as the page says. results/heldout_predictions.csv is the original single model.
+PREDICTIONS_CSV = REPO_ROOT / "results" / "ensemble" / "expanded10_h9.csv"
 IAN_ATCF_ID = "AL092022"
 
 OUT_DIR = REPO_ROOT / "site" / "frames"
