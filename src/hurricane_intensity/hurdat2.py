@@ -23,6 +23,7 @@ import json
 import logging
 import os
 import re
+import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urljoin
@@ -89,6 +90,16 @@ def _source_meta_path(cache_path: Path) -> Path:
     return cache_path.with_name(cache_path.name + ".source.json")
 
 
+def keep_previous(cache_path: Path) -> Path | None:
+    """Copy the current cache to <name>.<UTC time>.bak before it is replaced. None if there is nothing to keep."""
+    if not cache_path.exists():
+        return None
+    backup = cache_path.with_name(f"{cache_path.name}.{datetime.now(timezone.utc):%Y%m%dT%H%M%S%fZ}.bak")
+    shutil.copy2(cache_path, backup)
+    print(f"HURDAT2: previous file kept at {backup}")
+    return backup
+
+
 def download_hurdat2(
     url: str | None = None,
     cache_path: Path = config.HURDAT2_CACHE_PATH,
@@ -103,7 +114,11 @@ def download_hurdat2(
 
     Returns the cached path. Does nothing network-wise if the cache already
     exists, unless force=True -- note this also skips URL resolution on a
-    cache hit; pass force=True (or delete the cache file) to re-resolve.
+    cache hit; pass force=True to re-resolve.
+
+    Every label comes from this file and NHC replaces old revisions, so a
+    forced refresh keeps the file it replaces (keep_previous) and the new one
+    is moved into place only once it is fully written.
     """
     cache_path = Path(cache_path)
     meta_path = _source_meta_path(cache_path)
@@ -122,8 +137,14 @@ def download_hurdat2(
     resp = requests.get(resolved_url, timeout=60)
     resp.raise_for_status()
 
+    if not resp.text.strip():
+        raise ValueError(f"{resolved_url} returned an empty file; the cache is unchanged")
+
     cache_path.parent.mkdir(parents=True, exist_ok=True)
-    cache_path.write_text(resp.text, encoding="utf-8")
+    partial = cache_path.with_name(cache_path.name + ".partial")
+    partial.write_text(resp.text, encoding="utf-8")
+    keep_previous(cache_path)
+    os.replace(partial, cache_path)
     meta_path.write_text(
         json.dumps(
             {
