@@ -26,7 +26,7 @@ print(f"held-out storms: {HOLDOUT_STORMS}")
 
 model = resnet18(weights=None)
 model.fc = nn.Linear(model.fc.in_features, 1)
-model.load_state_dict(torch.load(args.checkpoint))
+model.load_state_dict(torch.load(args.checkpoint, map_location=device))
 model = model.to(device)
 model.eval()
 
