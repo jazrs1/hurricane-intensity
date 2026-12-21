@@ -3,1313 +3,314 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tropical cyclone intensity from satellite imagery — John Azer</title>
+<title>Hurricane wind from a single satellite frame, by John Azer</title>
 <meta name="description" content="Ten convolutional networks, averaged, estimate a hurricane's maximum sustained wind from a single infrared satellite frame. 9.78 kt mean absolute error on the untouched 2025 Atlantic storms, against 12.13 kt for the original single model.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://hurricane.johnazer.com/">
+<meta property="og:title" content="Hurricane wind from a single satellite frame">
+<meta property="og:description" content="Ten neural networks, averaged, tested once on the 2025 Atlantic season: 9.78 kt mean absolute error.">
+<meta property="og:image" content="https://hurricane.johnazer.com/figures/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Infrared frame of Hurricane Ian at its peak: best track 140 knots, model 118.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#EDEDE7">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,380;6..72,500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-<style>
-  :root {
-    --paper: #EDEDE7;
-    --ink: #22201C;
-    --body: #4A463E;
-    --muted: #6E6859;
-    --rule: #B6B2A5;
-    --hair: #D6D2C6;
-    --accent: #7D5F33;
-    --model: #8C4A32;
-    --serif: "Newsreader", Georgia, serif;
-    --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
-  }
-
-  * { box-sizing: border-box; }
-
-  html { -webkit-text-size-adjust: 100%; }
-
-  @media (prefers-reduced-motion: no-preference) {
-    html { scroll-behavior: smooth; }
-  }
-
-  body {
-    margin: 0;
-    background: var(--paper);
-    color: var(--ink);
-    font-family: var(--serif);
-    font-size: 18px;
-    line-height: 1.6;
-    font-weight: 380;
-    -webkit-font-smoothing: antialiased;
-  }
-
-  .page {
-    max-width: 760px;
-    margin: 0 auto;
-    padding: 40px 32px 120px;
-  }
-
-  .label {
-    font-family: var(--mono);
-    font-size: 11.5px;
-    letter-spacing: 0.07em;
-    color: var(--muted);
-    font-weight: 400;
-  }
-
-  header {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 24px;
-    padding-bottom: 12px;
-    border-bottom: 1px solid var(--rule);
-    margin-bottom: 72px;
-  }
-
-  header .who { color: var(--muted); }
-
-  .jump {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0 14px;
-    margin: -12px 0 28px;
-  }
-
-  .jump a,
-  .jump span {
-    font-family: var(--mono);
-    font-size: 12px;
-    letter-spacing: 0.06em;
-    color: var(--muted);
-  }
-
-  /* padding, not height, so the row stays visually light while the tap
-     target reaches 44px */
-  .jump a {
-    display: inline-block;
-    line-height: 20px;
-    padding: 12px 0;
-    border-bottom: 0;
-  }
-
-  .jump a:hover { color: var(--ink); }
-  .jump span { color: var(--rule); }
-
-  .kicker { display: block; color: var(--muted); margin-bottom: 20px; }
-
-  h1 {
-    font-size: 34px;
-    line-height: 1.3;
-    font-weight: 380;
-    letter-spacing: -0.005em;
-    margin: 0 0 24px;
-    max-width: 19em;
-  }
-
-  .standfirst {
-    font-size: 18px;
-    color: var(--body);
-    margin: 0;
-    max-width: 33em;
-  }
-
-  .v2-note { font-size: 15px; color: var(--muted); margin: 14px 0 0; }
-
-  ul.learned { max-width: 33em; padding-left: 1.2em; margin: 0; }
-  ul.learned li { color: var(--body); margin: 0 0 14px; }
-  ul.learned li strong { color: var(--ink); font-weight: 500; }
-
-  .metrics {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0 40px;
-    margin: 56px 0;
-    padding: 26px 0;
-    border-top: 1px solid var(--rule);
-    border-bottom: 1px solid var(--rule);
-  }
-
-  .metric .v {
-    font-family: var(--mono);
-    font-size: 25px;
-    font-weight: 400;
-    letter-spacing: -0.02em;
-    display: block;
-  }
-
-  .metric .k { display: block; margin-top: 7px; }
-
-  section { margin-top: 72px; }
-
-  h2 {
-    font-family: var(--serif);
-    font-size: 23px;
-    line-height: 1.25;
-    letter-spacing: -0.005em;
-    color: var(--ink);
-    font-weight: 500;
-    margin: 0 0 18px;
-  }
-
-  p { max-width: 33em; color: var(--body); }
-
-  .step-title,
-  .subhead {
-    font-family: var(--serif);
-    font-size: 17px;
-    font-weight: 500;
-    color: var(--ink);
-    line-height: 1.35;
-  }
-
-  .step-title { margin: 0 0 3px; }
-
-  .step-detail { margin: 0; font-size: 16px; }
-
-  .subhead { margin: 30px 0 6px; }
-
-  .subhead:first-of-type { margin-top: 0; }
-
-  p.lead { color: var(--ink); }
-
-  figure { margin: 0; }
-
-  .frames {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 20px;
-  }
-
-  .frames img {
-    width: 100%;
-    height: auto;
-    display: block;
-    background: #1b1b1b;
-    border: 1px solid var(--rule);
-  }
-
-  .frames figcaption { margin-top: 9px; }
-
-  .gradcam-legend { width: 100%; height: auto; display: block; margin-top: 16px; }
-
-  .frames-4 { grid-template-columns: repeat(4, 1fr); }
-
-  .frame-weak {
-    margin-top: 40px;
-    padding-top: 24px;
-    border-top: 1px solid var(--hair);
-    display: flex;
-    align-items: flex-start;
-    gap: 24px;
-  }
-  .frame-weak > div { flex: 0 0 130px; }
-  .frame-weak img {
-    width: 100%;
-    height: auto;
-    display: block;
-    background: #1b1b1b;
-    border: 1px solid var(--rule);
-  }
-  .frame-weak figcaption { margin-top: 9px; width: 154px; }
-  .frame-weak .aside { margin: 0; padding-top: 2px; }
-
-  .caption {
-    font-size: 15.5px;
-    color: var(--muted);
-    max-width: 33em;
-    margin: 20px 0 0;
-    line-height: 1.55;
-  }
-
-  ol.method {
-    list-style: none;
-    counter-reset: step;
-    padding: 0;
-    margin: 0;
-    max-width: 34em;
-  }
-
-  ol.method li {
-    counter-increment: step;
-    display: grid;
-    grid-template-columns: 34px 1fr;
-    gap: 16px;
-    padding: 13px 0;
-    border-top: 1px solid var(--hair);
-    color: var(--body);
-    font-size: 17px;
-  }
-
-  ol.method li:last-child { border-bottom: 1px solid var(--hair); }
-
-  ol.method li::before {
-    content: counter(step, decimal-leading-zero);
-    font-family: var(--mono);
-    font-size: 12.5px;
-    color: var(--muted);
-    padding-top: 5px;
-  }
-
-  .scatter { width: 100%; height: auto; max-width: 560px; display: block; }
-
-  table {
-    border-collapse: collapse;
-    font-family: var(--mono);
-    font-size: 13.5px;
-    margin-top: 40px;
-    width: 100%;
-    max-width: 560px;
-    table-layout: fixed;
-  }
-
-  th:first-child { width: 34%; }
-  th + th { width: 22%; }
-
-  th {
-    text-align: right;
-    font-weight: 400;
-    color: var(--muted);
-    letter-spacing: 0.04em;
-    font-size: 11.5px;
-    padding: 0 0 9px;
-    border-bottom: 1px solid var(--rule);
-  }
-
-  th:first-child, td:first-child { text-align: left; }
-
-  td {
-    text-align: right;
-    padding: 7px 0;
-    border-bottom: 1px solid var(--hair);
-    color: var(--body);
-    font-variant-numeric: tabular-nums;
-  }
-
-  tr.flag td { color: var(--ink); }
-  tr.flag td:last-child { color: var(--accent); }
-
-  footer {
-    margin-top: 88px;
-    padding-top: 20px;
-    border-top: 1px solid var(--rule);
-    display: flex;
-    flex-wrap: wrap;
-    gap: 28px;
-  }
-
-  a {
-    color: var(--ink);
-    text-decoration: none;
-    border-bottom: 1px solid var(--rule);
-    padding-bottom: 1px;
-  }
-
-  a:hover { border-bottom-color: var(--ink); }
-
-  footer a {
-    font-family: var(--mono);
-    font-size: 13px;
-    border-bottom-color: var(--hair);
-    display: inline-block;
-    line-height: 22px;
-    padding: 11px 0;
-  }
-
-  a:focus-visible {
-    outline: 2px solid var(--ink);
-    outline-offset: 3px;
-    border-radius: 1px;
-  }
-
-  /* --- Ian scrubber --- */
-
-  #ian-scrubber figure {
-    border: 1px solid var(--rule);
-    padding: 28px;
-  }
-
-  .scrub {
-    display: grid;
-    grid-template-columns: 224px 1fr;
-    gap: 28px;
-    align-items: start;
-  }
-
-  .scrub-frame {
-    width: 224px;
-    aspect-ratio: 1 / 1;
-    background: #1b1b1b;
-  }
-
-  .scrub-frame img {
-    width: 100%;
-    height: 100%;
-    display: block;
-  }
-
-  .scrub-read {
-    display: grid;
-    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
-    gap: 16px 20px;
-    margin: 0;
-    align-content: start;
-  }
-
-  .scrub-read dd { margin: 0; }
-
-  .scrub-read .v {
-    display: block;
-    font-family: var(--mono);
-    font-size: 19px;
-    font-weight: 400;
-    letter-spacing: -0.01em;
-    font-variant-numeric: tabular-nums;
-    margin-top: 6px;
-    min-height: 1.5em;
-  }
-
-  .scrub-read .v.truth { color: var(--ink); }
-  .scrub-read .v.pred { color: var(--model); }
-  .scrub-read .v.note { font-size: 13.5px; color: var(--body); }
-
-  .scrub-chart { margin-top: 28px; }
-
-  .scrub-chart svg { width: 100%; height: auto; display: block; }
-
-  .scrub-chart .grid { stroke: var(--hair); stroke-width: 1; }
-  .scrub-chart line, .scrub-chart polyline { vector-effect: non-scaling-stroke; }
-  .scrub-chart .tick { fill: var(--muted); font-family: var(--mono); }
-  .scrub-chart .fix { stroke: var(--muted); stroke-width: 1; }
-  .scrub-chart .line-truth { fill: none; stroke: var(--ink); stroke-width: 1.4; }
-  .scrub-chart .line-pred { fill: none; stroke: var(--model); stroke-width: 1.4; stroke-dasharray: 3.5 2.5; }
-  .scrub-chart .marker { stroke: var(--muted); stroke-width: 1; }
-  .scrub-chart .dot-truth { fill: var(--ink); }
-  .scrub-chart .dot-pred { fill: var(--model); }
-
-  /* 9. axis annotation. Sizes are set per build in chartGeom, because a
-     value in viewBox units means different rendered pixels at each width. */
-  .scrub-chart .axis-unit,
-  .scrub-chart .xtick {
-    fill: var(--muted);
-    font-family: var(--mono);
-  }
-
-  .scrub-legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 18px;
-    margin-top: 10px;
-  }
-
-  .scrub-legend span { display: inline-flex; align-items: center; gap: 7px; }
-
-  .scrub-legend i {
-    width: 15px;
-    height: 0;
-    border-top: 1.4px solid currentColor;
-    display: block;
-  }
-
-  .scrub-legend .sw-truth { color: var(--ink); }
-  .scrub-legend .sw-pred { color: var(--model); }
-  .scrub-legend .sw-pred i { border-top-style: dashed; }
-
-  .scrub-ctl { margin-top: 18px; }
-
-  .scrub-ctl label { display: block; margin-bottom: 8px; }
-
-  .scrub-ctl input[type="range"] {
-    width: 100%;
-    height: 44px;
-    display: block;
-    margin: 0;
-    accent-color: var(--ink);
-    background: transparent;
-    cursor: pointer;
-  }
-
-  .scrub-dates {
-    display: flex;
-    justify-content: space-between;
-    margin-top: -2px;
-  }
-
-  .scrub-actions {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    margin-top: 14px;
-  }
-
-  .play {
-    font-family: var(--mono);
-    font-size: 12px;
-    letter-spacing: 0.06em;
-    color: var(--ink);
-    background: transparent;
-    border: 1px solid var(--rule);
-    border-radius: 2px;
-    min-height: 44px;
-    min-width: 84px;
-    padding: 0 16px;
-    cursor: pointer;
-  }
-
-  .play:hover { border-color: var(--ink); }
-
-  .play:focus-visible {
-    outline: 2px solid var(--ink);
-    outline-offset: 3px;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .play { display: none; }
-  }
-
-  .scrub-ctl input[type="range"]:disabled { cursor: default; opacity: 0.45; }
-
-  .scrub-ctl input[type="range"]:focus-visible {
-    outline: 2px solid var(--ink);
-    outline-offset: 4px;
-    border-radius: 2px;
-  }
-
-  .scrub-status { margin: 14px 0 0; }
-
-  /* Everything inside the block follows the pointer while previewing, so the
-     rule says "this is not where the scrubber is parked" rather than dimming
-     an image that is perfectly current. */
-  .scrub.previewing {
-    outline: 1px dashed var(--rule);
-    outline-offset: 12px;
-  }
-
-  .scrub.previewing ~ .scrub-chart .marker { stroke-dasharray: 2 2; }
-
-  @media (hover: hover) and (pointer: fine) {
-    .scrub-chart svg { cursor: pointer; }
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .scrub-chart .marker,
-    .scrub-chart .dot-truth,
-    .scrub-chart .dot-pred {
-      transition: x 90ms linear, cx 90ms linear, cy 90ms linear;
-    }
-  }
-
-  @media (max-width: 620px) {
-    body { font-size: 17px; }
-    .page { padding: 28px 22px 80px; }
-    h1 { font-size: 27px; }
-    h2 { font-size: 21px; }
-    header { margin-bottom: 40px; }
-    .jump { gap: 0 4px; }
-    .jump a, .jump span { font-size: 11px; }
-    section { margin-top: 56px; }
-    .metrics {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 0 10px;
-    }
-    .metric .v { font-size: 19px; }
-    .metric .k {
-      margin-top: 5px;
-      font-size: 10.5px;
-      letter-spacing: 0.03em;
-      line-height: 1.5;
-    }
-    .frames { gap: 12px; }
-    .frames-4 { grid-template-columns: repeat(2, 1fr); }
-    .frames figcaption { letter-spacing: 0; font-size: 11px; }
-    .frame-weak { flex-direction: column; gap: 14px; }
-    .frame-weak > div { flex-basis: auto; max-width: 130px; }
-    #ian-scrubber figure { padding: 16px; }
-    .scrub { grid-template-columns: 1fr; gap: 14px; }
-    .scrub-frame { width: 100%; max-width: 224px; }
-    .scrub-read {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      gap: 12px 16px;
-    }
-    .scrub-read .cell:last-child { grid-column: 1 / -1; }
-    .scrub-read .v { font-size: 18px; margin-top: 4px; }
-    .scrub-chart { margin-top: 18px; }
-    .scrub-legend { margin-top: 8px; gap: 6px 14px; }
-    .scrub-ctl { margin-top: 10px; }
-    .scrub-chart .xtick { display: none; }
-  }
-</style>
+<link rel="preload" as="fetch" href="frames/ian.json" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="player.js" defer></script>
 </head>
 <body>
-<div class="page">
 
-  <header>
-    <span class="label">hurricane.johnazer.com</span>
-    <span class="label who">John Azer, October 2026</span>
-  </header>
-
-  <nav class="jump" aria-label="Sections">
-    <a href="#method">Method</a>
-    <span aria-hidden="true">&middot;</span>
+<div class="bar" id="top">
+  <nav aria-label="Sections">
+    <a href="#top">John Azer</a>
     <a href="#results">Results</a>
-    <span aria-hidden="true">&middot;</span>
-    <a href="#ian-scrubber">Explore</a>
-    <span aria-hidden="true">&middot;</span>
+    <a href="#method">Method</a>
     <a href="#learned">What I learned</a>
-    <span aria-hidden="true">&middot;</span>
     <a href="#gradcam">Attention</a>
-    <span aria-hidden="true">&middot;</span>
     <a href="#v2">v2</a>
-    <span aria-hidden="true">&middot;</span>
-    <a href="https://github.com/jazrs1/hurricane-intensity">Code</a>
   </nav>
+</div>
 
-  <span class="label kicker">Tropical cyclone intensity from satellite imagery &middot; v1</span>
+<main class="page">
 
-  <h1>Ten convolutional networks, averaged, estimate a hurricane's maximum sustained wind from a single infrared satellite frame.</h1>
-
-  <p class="standfirst">Trained on 2,081 storm-centered crops from 19 Atlantic storms between 2018 and 2024, after removing frames with missing data, labeled against the NOAA best track, and tested once on the 2025 season.</p>
-
-  <p class="v2-note">v2, a research version on 304 storms, is out: <a href="#v2">retrieving similar past storms versus predicting directly</a>.</p>
-
-  <div class="metrics">
-    <div class="metric">
-      <span class="v">9.78 kt</span>
-      <span class="k label">average error, 10-model ensemble</span>
+  <section class="opening" id="ian-scrubber">
+    <div class="intro">
+      <h1>Estimating a hurricane&rsquo;s wind from a single satellite frame</h1>
+      <p>Ten convolutional networks, averaged. They were trained on 2,081 infrared crops from 19 Atlantic storms, labeled against the NOAA best track, and tested once on the 2025 season. A <a href="#v2">second version</a> asks how the wind will change in the next day.</p>
     </div>
-    <div class="metric">
-      <span class="v">12.13 kt</span>
-      <span class="k label">average error, first single model</span>
-    </div>
-    <div class="metric">
-      <span class="v">&minus;15.7 kt</span>
-      <span class="k label">bias at category 5</span>
-    </div>
-  </div>
 
-  <section>
-    <figure>
+    <div class="player" role="group" aria-label="Hurricane Ian, hour by hour">
+      <div class="view" id="view" role="img" aria-label="Infrared frame of Hurricane Ian, 28 Sep 2022, best track 140 knots.">
+        <img src="frames/ian/139.png" alt="" width="224" height="224">
+        <canvas width="448" height="448"></canvas>
+        <p class="label">Loading this hour</p>
+      </div>
+      <div class="panel">
+        <dl class="read">
+          <div><dt class="label"><i class="key"></i>Best track</dt><dd><span id="truth">140</span><small>kt</small></dd></div>
+          <div class="model"><dt class="label"><i class="key"></i>Model</dt><dd><span id="pred">118</span><small>kt</small></dd></div>
+          <div><dt class="label">Difference</dt><dd><span id="diff">&minus;22</span><small>kt</small></dd></div>
+          <div class="when"><dt class="label">Hurricane Ian, 2022</dt><dd id="when">28 Sep, 12:00 UTC</dd></div>
+        </dl>
+        <div class="chart" id="chart" hidden>
+          <input type="range" id="scrub" min="0" max="196" step="1" value="139" aria-label="Hour of Hurricane Ian">
+        </div>
+        <div class="controls">
+          <button type="button" class="play" id="play" hidden><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 0L11 6L11 6L1 12ZM1 0L1 0L1 0L1 0Z"/></svg><span>Play</span></button>
+          <p class="label" id="note" role="status">Drag the chart to move through the storm. Dots are six-hourly fixes; between them the best track is interpolated.</p>
+        </div>
+      </div>
+      <p class="caption">Every hour of Hurricane Ian, from a depression near the Windward Islands to landfall in South Carolina. Ian is one of nine storms held out during development, so each reading is the ensemble&rsquo;s estimate for a storm it never trained on. Before the peak it stays within about seven knots on average. At the 140-knot peak it reads 118, and afterward it runs about eleven knots low.</p>
+    </div>
+
+    <dl class="metrics">
+      <div><dt>average error on the 2025 storms, ten networks averaged</dt><dd>9.78 kt</dd></div>
+      <div><dt>average error on the same frames, the original single model</dt><dd>12.13 kt</dd></div>
+      <div><dt>average miss at category 5: it guesses low</dt><dd>&minus;15.7 kt</dd></div>
+    </dl>
+  </section>
+
+  <section class="sec" id="results">
+    <h2>Results</h2>
+    <div>
+      <p class="lead">The ensemble was frozen, then run once on the six Atlantic storms of 2025: Dexter, Erin, Gabrielle, Humberto, Imelda and Melissa. Nothing in the work had touched them. That is 1,045 frames, all from GOES-19, a newer satellite than any training frame. Mean absolute error is 9.78 knots; the original single model scores 12.13 on the same frames.</p>
+
+      <table class="bias grow">
+        <thead><tr><th scope="col">2025 test</th><th scope="col">Frames</th><th scope="col">Original</th><th scope="col">Ensemble</th><th scope="col">Bias</th><th scope="col" class="track"><span class="ends"><span>guessed low</span><span>high</span></span></th></tr></thead>
+        <tbody>
+            <tr class="high"><td>Depression</td><td>22</td><td>8.28</td><td>7.59</td><td>+7.59</td><td class="track"><span aria-hidden="true"><i style="--a:68.0%;--b:98.4%"></i></span></td></tr>
+            <tr class="high"><td>Storm</td><td>456</td><td>10.84</td><td>8.58</td><td>+3.62</td><td class="track"><span aria-hidden="true"><i style="--a:68.0%;--b:82.5%"></i></span></td></tr>
+            <tr><td>Category 1</td><td>166</td><td>10.01</td><td>9.42</td><td>&minus;6.29</td><td class="track"><span aria-hidden="true"><i style="--a:42.8%;--b:68.0%"></i></span></td></tr>
+            <tr><td>Category 2</td><td>129</td><td>13.28</td><td>8.78</td><td>&minus;6.42</td><td class="track"><span aria-hidden="true"><i style="--a:42.3%;--b:68.0%"></i></span></td></tr>
+            <tr><td>Category 3</td><td>84</td><td>17.84</td><td><b>15.29</b></td><td>&minus;7.90</td><td class="track"><span aria-hidden="true"><i style="--a:36.4%;--b:68.0%"></i></span></td></tr>
+            <tr><td>Category 4</td><td>137</td><td>12.69</td><td>9.85</td><td>&minus;6.25</td><td class="track"><span aria-hidden="true"><i style="--a:43.0%;--b:68.0%"></i></span></td></tr>
+            <tr><td>Category 5</td><td>51</td><td>18.43</td><td><b>15.81</b></td><td>&minus;15.75</td><td class="track"><span aria-hidden="true"><i style="--a:5.0%;--b:68.0%"></i></span></td></tr>
+        </tbody>
+      </table>
+      <p class="caption">Mean absolute error in knots by Saffir&ndash;Simpson category of the best-track wind. Bias is the ensemble&rsquo;s mean signed error: negative means it guessed low. The ensemble is better or equal in every category.</p>
+
+      <h3>Where it fails</h3>
+      <p>It underestimates the strongest storms: category 4 by about 6 knots and category 5 by about 16 on 2025, and category 5 by 19 on the development storms. Averaging ten networks cannot fix that, because a shared bias survives the average. Melissa peaked at 165 knots, above anything in training (160), and her eight frames above 160 knots got 133 to 143. That looks like a ceiling, though it can&rsquo;t be separated from the general category 5 shortfall.</p>
+      <p>At the other end it reads weak systems high, by about eight knots for depressions and four for tropical storms. Category 3 is the worst band below category 5, at 15.3 knots.</p>
+
+      <div class="more">
+          <details>
+            <summary>A new satellite, or new storms? The test can&rsquo;t say</summary>
+            <div><p>Error on 2025 is 1.2 knots higher than on the development storms. Every 2025 frame comes from GOES-19 and every training frame from older storms on GOES-16, so the test can&rsquo;t say how much of that is the instrument and how much is the storms.</p></div>
+          </details>
+          <details>
+            <summary>By storm, error runs from 6.1 to 11.7 knots, so six storms are a small sample</summary>
+            <div>
+            <table>
+              <thead><tr><th scope="col">Storm</th><th scope="col">Frames</th><th scope="col">Original</th><th scope="col">Ensemble</th></tr></thead>
+              <tbody>
+              <tr><td>Dexter</td><td>73</td><td>8.29</td><td>6.13</td></tr>
+              <tr><td>Erin</td><td>277</td><td>13.66</td><td>9.88</td></tr>
+              <tr><td>Gabrielle</td><td>185</td><td>10.37</td><td>8.24</td></tr>
+              <tr><td>Humberto</td><td>163</td><td>13.43</td><td>11.73</td></tr>
+              <tr><td>Imelda</td><td>103</td><td>10.71</td><td>8.91</td></tr>
+              <tr><td>Melissa</td><td>244</td><td>12.61</td><td>10.98</td></tr>
+              </tbody>
+            </table>
+            <p class="caption">Mean absolute error in knots on the same 2025 test. The spread between storms is larger than the 1.2-knot change from the development storms.</p>
+            </div>
+          </details>
+          <details>
+            <summary>Every frame from the nine development storms, predicted against best track</summary>
+            <div>
+        <picture>
+        <source media="(max-width: 620px)" srcset="figures/heldout_scatter_narrow.png" width="633" height="601">
+        <img class="scatter" loading="lazy" src="figures/heldout_scatter.png" alt="Scatter plot of the ensemble's predicted against best-track wind speed for 1,752 frames from nine storms held out during development, clustered around the one-to-one line and falling below it at the highest winds, with the line labeled perfect agreement." width="1246" height="1213">
+      </picture>
+            <p class="caption">The nine storms held out during development (2020&ndash;2024, GOES-16), not the 2025 test: 1,752 frames, each predicted by the ensemble. The diagonal is perfect agreement; the 315 true best-track fixes are filled and interpolated labels are drawn open. Best-track winds come in five-knot steps, which is why the points stand in columns. The ensemble&rsquo;s error here is 8.57 knots, but these storms helped choose the training setup, so that figure is optimistic; the 2025 number above is the one to quote.</p>
+            </div>
+          </details>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="method">
+    <h2>Method</h2>
+    <div>
       <div class="frames">
-        <div>
-          <img src="figures/michael_35kt.png" alt="Infrared satellite frame of a disorganized tropical storm, scattered dark convective cells with no clear center." width="224" height="224">
-          <figcaption class="label">7 Oct, 35 kt</figcaption>
-        </div>
-        <div>
-          <img src="figures/michael_112kt.png" alt="Infrared satellite frame of a strengthening hurricane, banding wrapped around a small forming eye." width="224" height="224">
-          <figcaption class="label">10 Oct, 112 kt</figcaption>
-        </div>
-        <div>
-          <img src="figures/michael_140kt.png" alt="Infrared satellite frame of a symmetric hurricane at landfall, with a small round eye inside a compact eyewall." width="224" height="224">
-          <figcaption class="label">10 Oct, 140 kt</figcaption>
-        </div>
+        <div><img src="figures/michael_35kt.png" alt="Infrared satellite frame of a disorganized tropical storm, scattered dark convective cells with no clear center." loading="lazy" width="224" height="224"><p class="label">7 Oct, 35 kt</p></div>
+        <div><img src="figures/michael_112kt.png" alt="Infrared satellite frame of a strengthening hurricane, banding wrapped around a small forming eye." loading="lazy" width="224" height="224"><p class="label">10 Oct, 112 kt</p></div>
+        <div><img src="figures/michael_140kt.png" alt="Infrared satellite frame of a symmetric hurricane at landfall, with a small round eye inside a compact eyewall." loading="lazy" width="224" height="224"><p class="label">10 Oct, 140 kt</p></div>
       </div>
       <p class="caption">Hurricane Michael over roughly three days in October 2018, from a disorganized tropical storm to a category 5 at landfall. Every frame is centered on the best-track position and shown exactly as the network receives it, at 224 by 224 pixels. The middle label is interpolated between six-hourly fixes; the outer two are true fixes.</p>
-    </figure>
+      <ol class="method">
+          <li><h3>Prepare storm records</h3>Parse the NOAA HURDAT2 best track, drop entries the record marks extratropical, and interpolate the six-hourly fixes to hourly samples (3-hourly for ten of the 19 training storms).</li>
+          <li><h3>Match satellite scans</h3>Match each position to the nearest GOES-16 ABI band 13 scan (GOES-19 for the 2025 test), accepting a time offset of up to ten minutes and logging it.</li>
+          <li><h3>Crop storm imagery</h3>Cut a 600 kilometer box around the storm center, working in the satellite's own fixed-grid projection so the box stays square on the ground.</li>
+          <li><h3>Normalize and regress</h3>Clamp brightness temperature to 180&ndash;320 K, resize to 224 by 224, and regress wind speed directly with a ResNet-18.</li>
+          <li><h3>Split by storm</h3>Split the data by storm rather than by frame. Hourly frames of the same storm are near-duplicates, so a random split would leak the answer.</li>
+          <li><h3>Train ten, average them</h3>Train the same network ten times on the 19 training storms (L1 loss, 25 epochs) with different random seeds, keep each run's checkpoint with the lowest validation error, and average the ten predictions with equal weight. The ten are then frozen by hash.</li>
+      </ol>
+    </div>
   </section>
 
-  <section id="method">
-    <h2>Method</h2>
-    <ol class="method">
-      <li>
-        <div>
-          <h3 class="step-title">Prepare storm records</h3>
-          <p class="step-detail">Parse the NOAA HURDAT2 best track, drop entries the record marks extratropical, and interpolate the six-hourly fixes to hourly samples (3-hourly for ten of the 19 training storms).</p>
-        </div>
-      </li>
-      <li>
-        <div>
-          <h3 class="step-title">Match satellite scans</h3>
-          <p class="step-detail">Match each position to the nearest GOES-16 ABI band 13 scan (GOES-19 for the 2025 test), accepting a time offset of up to ten minutes and logging it.</p>
-        </div>
-      </li>
-      <li>
-        <div>
-          <h3 class="step-title">Crop storm imagery</h3>
-          <p class="step-detail">Cut a 600 kilometer box around the storm center, working in the satellite's own fixed-grid projection so the box stays square on the ground.</p>
-        </div>
-      </li>
-      <li>
-        <div>
-          <h3 class="step-title">Normalize and regress</h3>
-          <p class="step-detail">Clamp brightness temperature to 180&ndash;320 K, resize to 224 by 224, and regress wind speed directly with a ResNet-18.</p>
-        </div>
-      </li>
-      <li>
-        <div>
-          <h3 class="step-title">Split by storm</h3>
-          <p class="step-detail">Split the data by storm rather than by frame. Hourly frames of the same storm are near-duplicates, so a random split would leak the answer.</p>
-        </div>
-      </li>
-      <li>
-        <div>
-          <h3 class="step-title">Train ten, average them</h3>
-          <p class="step-detail">Train the same network ten times on the 19 training storms (L1 loss, 25 epochs) with different random seeds, keep each run's checkpoint with the lowest validation error, and average the ten predictions with equal weight. The ten are then frozen by hash.</p>
-        </div>
-      </li>
-    </ol>
-  </section>
-
-  <section id="results">
-    <h2>Results</h2>
-    <p class="lead">The ensemble was frozen, then run once on the six Atlantic storms of 2025: Dexter, Erin, Gabrielle, Humberto, Imelda and Melissa. Nothing in the work had touched them. That is 1,045 frames, all from GOES-19, a newer satellite than any training frame. Mean absolute error is 9.78 knots; the original single model scores 12.13 on the same frames.</p>
-
-    <table>
-      <thead>
-        <tr><th>Category</th><th>Frames</th><th>MAE (kt)</th><th>Bias (kt)</th><th>Original MAE</th></tr>
-      </thead>
-      <tbody>
-        <tr><td>Depression</td><td>22</td><td>7.59</td><td>+7.59</td><td>8.28</td></tr>
-        <tr><td>Storm</td><td>456</td><td>8.58</td><td>+3.62</td><td>10.84</td></tr>
-        <tr><td>Category 1</td><td>166</td><td>9.42</td><td>&minus;6.29</td><td>10.01</td></tr>
-        <tr><td>Category 2</td><td>129</td><td>8.78</td><td>&minus;6.42</td><td>13.28</td></tr>
-        <tr class="flag"><td>Category 3</td><td>84</td><td>15.29</td><td>&minus;7.90</td><td>17.84</td></tr>
-        <tr><td>Category 4</td><td>137</td><td>9.85</td><td>&minus;6.25</td><td>12.69</td></tr>
-        <tr class="flag"><td>Category 5</td><td>51</td><td>15.81</td><td>&minus;15.75</td><td>18.43</td></tr>
-      </tbody>
-    </table>
-    <p class="caption">The 2025 test, by Saffir&ndash;Simpson category of the best-track wind. Bias is the mean signed error, so a negative figure means the ensemble guessed low. The last column is the original single model on the same frames; the ensemble is better or equal in every category.</p>
-
-    <table>
-      <thead>
-        <tr><th>Storm</th><th>Frames</th><th>MAE (kt)</th><th>Original MAE</th></tr>
-      </thead>
-      <tbody>
-        <tr><td>Dexter</td><td>73</td><td>6.13</td><td>8.29</td></tr>
-        <tr><td>Erin</td><td>277</td><td>9.88</td><td>13.66</td></tr>
-        <tr><td>Gabrielle</td><td>185</td><td>8.24</td><td>10.37</td></tr>
-        <tr><td>Humberto</td><td>163</td><td>11.73</td><td>13.43</td></tr>
-        <tr><td>Imelda</td><td>103</td><td>8.91</td><td>10.71</td></tr>
-        <tr><td>Melissa</td><td>244</td><td>10.98</td><td>12.61</td></tr>
-      </tbody>
-    </table>
-    <p class="caption">The same test, storm by storm. The spread between storms, 6.1 to 11.7 knots, is larger than the 1.2-knot change from the development storms, so six storms from one season are a small sample.</p>
-
-    <figure>
-      <picture>
-        <source media="(max-width: 620px)" srcset="figures/heldout_scatter_narrow.png" width="633" height="601">
-        <img class="scatter" src="figures/heldout_scatter.png" alt="Scatter plot of the ensemble's predicted against best-track wind speed for 1,752 frames from nine storms held out during development, clustered around the one-to-one line and falling below it at the highest winds, with the line labeled perfect agreement." width="1246" height="1213">
-      </picture>
-      <p class="caption">The nine storms held out during development (2020&ndash;2024, GOES-16), not the 2025 test: 1,752 frames, each predicted by the ensemble. The diagonal is perfect agreement; the 315 true best-track fixes are filled and interpolated labels are drawn open. Best-track winds come in five-knot steps, which is why the points stand in columns. The ensemble's error here is 8.57 knots, but these storms helped choose the training setup, so that figure is optimistic; the 2025 number above is the one to quote.</p>
-    </figure>
-  </section>
-
-  <section id="ian-scrubber" hidden>
-    <h2>Hurricane Ian, hour by hour</h2>
-    <figure>
-      <div class="scrub">
-        <div class="scrub-frame">
-          <img id="ian-frame" src="" alt="Infrared satellite frame of Hurricane Ian, centered on the best-track position." width="224" height="224" decoding="sync">
-        </div>
-        <dl class="scrub-read">
-          <div class="cell">
-            <dt class="k label">Best track</dt>
-            <dd class="v truth" id="ian-truth">&nbsp;</dd>
-          </div>
-          <div class="cell">
-            <dt class="k label">Model</dt>
-            <dd class="v pred" id="ian-pred">&nbsp;</dd>
-          </div>
-          <div class="cell">
-            <dt class="k label">Difference</dt>
-            <dd class="v" id="ian-diff">&nbsp;</dd>
-          </div>
-          <div class="cell">
-            <dt class="k label">Label</dt>
-            <dd class="v note" id="ian-kind">&nbsp;</dd>
-          </div>
-          <div class="cell">
-            <dt class="k label">Time</dt>
-            <dd class="v" id="ian-time">&nbsp;</dd>
-          </div>
-        </dl>
-      </div>
-
-      <div class="scrub-chart" id="ian-chart"></div>
-      <div class="scrub-legend label">
-        <span class="sw-truth"><i></i>best track</span>
-        <span class="sw-pred"><i></i>model</span>
-        <span>ticks mark true six-hourly fixes</span>
-      </div>
-
-      <div class="scrub-ctl">
-        <label class="label" for="ian-range">Scrub through the storm</label>
-        <input type="range" id="ian-range" min="0" max="0" step="1" value="0" disabled aria-describedby="ian-caption">
-        <div class="scrub-dates label">
-          <span id="ian-date-start">&nbsp;</span>
-          <span id="ian-date-end">&nbsp;</span>
-        </div>
-        <div class="scrub-actions">
-          <button type="button" class="play" id="ian-play" aria-pressed="false">Play</button>
-        </div>
-      </div>
-      <p class="label scrub-status" id="ian-status">Loading frames&hellip;</p>
-
-      <p class="caption" id="ian-caption">Every hour of Hurricane Ian, from a depression east of the Windward Islands on 22 September 2022 to landfall in South Carolina on 30 September. Ian is one of the nine storms held out during development, so every reading is the ensemble's out-of-sample estimate from a single frame. Before the peak it stays within about seven knots on average. At the 140-knot peak on 28 September it reads 118, and its highest reading anywhere is 126. After the peak it runs about eleven knots low. Its line is the busier of the two: the best track is interpolated hourly between six-hourly fixes and can only bend in straight lines, while the model answers every frame on its own.</p>
-    </figure>
-  </section>
-
-  <section>
-    <h2>Where it fails</h2>
-    <h3 class="subhead">The strongest storms</h3>
-    <p>The ensemble underestimates category 5 by about 16 knots on 2025 and 19 on the development storms, and averaging ten networks cannot fix that: a shared bias survives the average. Melissa peaked at 165 knots, above anything in training (160), and her eight frames above 160 knots got 133 to 143. That looks like a ceiling, though it can't be separated from the general category 5 shortfall.</p>
-    <h3 class="subhead">Weak systems and the middle</h3>
-    <p>At the other end it reads weak systems high, by about eight knots for depressions and four for tropical storms in 2025. Category 3 is the worst band below category 5, at 15.3 knots.</p>
-    <h3 class="subhead">A new satellite, or new storms?</h3>
-    <p>Error on 2025 is 1.2 knots higher than on the development storms. Every 2025 frame comes from GOES-19 and every training frame from older storms on GOES-16, so the test can't say how much of that is the instrument and how much is the storms.</p>
-  </section>
-
-  <section id="learned">
+  <section class="sec" id="learned">
     <h2>What I learned</h2>
-    <ul class="learned">
-      <li><strong>The first headline was a favorable draw.</strong> The first version of this page quoted 9.00 knots from one training run of the original model on three held-out storms (the 12.13 above is the same model on the 2025 storms). Retraining that recipe 33 times with different random seeds gave a mean of 10.05 knots on those three storms, with a spread of about 0.6 knots, and only one rerun in 33 did as well. A typical run is about 10 knots, which is why the headline now comes from averaging ten networks.</li>
-      <li><strong>More distinct storms helped most.</strong> Going from the original 9 training storms to 19 shrank the underestimate on frames above 96 knots from 13.1 to 7.7 knots (5.4 knots) and lowered overall error by 1.6 knots on the nine development storms, across ten seeds each. A follow-up that held the frame count and intensity mix fixed got most of that gain (4.3 and 1.2 knots) from the extra storms alone, so the variety of storms, not the number of frames, did most of the work. The ensemble is ten networks trained on those 19 storms.</li>
-      <li><strong>Adding a few major hurricanes did not fix the high end.</strong> By contrast, adding two category 5 storms, Beryl and Lee, to the nine original training storms did not reduce the category 4&ndash;5 underestimate on the held-out storms, across ten seeds per setup. Most of the strong-storm frames they added were category 3, so the test was weaker than planned. It is reported as a negative result.</li>
-      <li><strong>Category 4&ndash;5 storms are still underestimated.</strong> On the 2025 test the ensemble reads category 4 about 6 knots low and category 5 about 16 knots low. Averaging ten networks cannot remove a bias they share.</li>
-      <li><strong>The networks look at the cold central overcast.</strong> Grad-CAM attribution on strong storms overlaps the coldest cloud tops far more than chance, for both the original model and the ensemble, and is clearest at the intensities where the error is largest. <a href="#gradcam">The maps are below.</a></li>
-    </ul>
-  </section>
-
-  <section id="gradcam">
-    <h2>What the original model looks at</h2>
-    <p class="caption">This section shows the original single model (best_model.pt), not the ensemble.</p>
-    <p>Grad-CAM shows which regions pushed the model's estimate up. The network's last convolutional layer is the final place where what it detected still has a location attached, so weighting those feature maps by the gradient of the predicted wind speed shows which regions raised the estimate. That layer is a 7 by 7 grid before it is stretched back over the frame. Each cell covers roughly 85 kilometers of the 600 kilometer crop, so what follows shows regions, not fine structure.</p>
-    <p>Across 454 frames above 96 knots from four storms the network never trained on, attribution overlaps the coldest cloud tops far more than chance: a mean correlation near +0.57, with almost no frame negative. Below hurricane strength the same measurement is noisy, with no reliable direction. The model attends most clearly at the intensities where it is least accurate.</p>
-    <figure>
-      <div class="frames frames-4">
-        <div>
-          <img src="figures/ian_140kt.png" alt="Infrared satellite frame of Hurricane Ian near peak intensity, overlaid with a Grad-CAM wash concentrated over the central dense overcast." width="224" height="224">
-          <figcaption class="label">Ian, 28 Sep 2022,<br>140 kt</figcaption>
-        </div>
-        <div>
-          <img src="figures/beryl_145kt.png" alt="Infrared satellite frame of Hurricane Beryl near peak intensity, overlaid with a Grad-CAM wash concentrated over the central dense overcast." width="224" height="224">
-          <figcaption class="label">Beryl, 2 Jul 2024,<br>145 kt</figcaption>
-        </div>
-        <div>
-          <img src="figures/lee_145kt.png" alt="Infrared satellite frame of Hurricane Lee near peak intensity, overlaid with a Grad-CAM wash concentrated over the central dense overcast." width="224" height="224">
-          <figcaption class="label">Lee, 8 Sep 2023,<br>145 kt</figcaption>
-        </div>
-        <div>
-          <img src="figures/sam_135kt.png" alt="Infrared satellite frame of Hurricane Sam near peak intensity, overlaid with a Grad-CAM wash concentrated over the central dense overcast." width="224" height="224">
-          <figcaption class="label">Sam, 26 Sep 2021,<br>135 kt</figcaption>
-        </div>
-      </div>
-      <img class="gradcam-legend" src="figures/gradcam_legend.png" alt="Color scale: plasma, transparent below a CAM value of 0.5, ramping through rose to bright yellow at 1.0." width="760" height="76">
-      <p class="caption">Original model (best_model.pt). Four different storms near peak intensity, all held out of its training. In each, attribution concentrates on the central deep convection, a filled region over the dense overcast rather than a ring on the eyewall. The overlay is transparent below a threshold, so plain gray means attribution there was below it.</p>
-    </figure>
-
-    <figure class="frame-weak">
-      <div>
-        <img src="figures/ian_30kt.png" alt="Infrared satellite frame of Hurricane Ian at 30 knots, overlaid with a Grad-CAM wash away from the storm's center." width="224" height="224">
-        <figcaption class="label">Ian, 22 Sep 2022,<br>30 kt</figcaption>
-      </div>
-      <p class="caption aside">Here the attributed region sits in a corner of the frame, away from the storm's most organized convection. That placement isn't consistent across weak-intensity frames as a group.</p>
-    </figure>
-  </section>
-
-  <section id="gradcam-ensemble">
-    <h2>What the ensemble looks at</h2>
-    <p class="caption">This section shows the ten-network ensemble behind the headline numbers, measured the same way as the original model above.</p>
-    <p>Each of the ten networks gets its own Grad-CAM map, scaled from 0 to 1 as above. The ensemble's map is their average, rescaled the same way. The frames are the same 454 frames above 96 knots from the same four storms. None of the ten networks trained on these storms, but they are held-out development storms, not a test.</p>
-    <p>The ensemble's attribution also overlaps the coldest cloud tops far more than chance. Its mean correlation is +0.51, lower than the original model's +0.57; the medians are +0.53 and +0.61. Six of the 454 frames are negative, against three for the original model.</p>
-    <p>The ensemble's maps are tighter. In the median frame, the region above the overlay's threshold covers 24% of the frame, against 40% for the original model, and its peak sits closer to the coldest pixel.</p>
-    <figure>
-      <div class="frames frames-4">
-        <div>
-          <img src="figures/ensemble_ian_140kt.png" alt="The same Ian frame with the ensemble's Grad-CAM wash, a compact region over the center of the dense overcast." width="224" height="224">
-          <figcaption class="label">Ian, 28 Sep 2022,<br>140 kt</figcaption>
-        </div>
-        <div>
-          <img src="figures/ensemble_beryl_145kt.png" alt="The same Beryl frame with the ensemble's Grad-CAM wash, a compact region over the center of the dense overcast." width="224" height="224">
-          <figcaption class="label">Beryl, 2 Jul 2024,<br>145 kt</figcaption>
-        </div>
-        <div>
-          <img src="figures/ensemble_lee_145kt.png" alt="The same Lee frame with the ensemble's Grad-CAM wash, a compact region over the center of the dense overcast." width="224" height="224">
-          <figcaption class="label">Lee, 8 Sep 2023,<br>145 kt</figcaption>
-        </div>
-        <div>
-          <img src="figures/ensemble_sam_135kt.png" alt="The same Sam frame with the ensemble's Grad-CAM wash, a compact region over the center of the dense overcast." width="224" height="224">
-          <figcaption class="label">Sam, 26 Sep 2021,<br>135 kt</figcaption>
-        </div>
-      </div>
-      <img class="gradcam-legend" src="figures/gradcam_legend.png" alt="Color scale: plasma, transparent below a CAM value of 0.5, ramping through rose to bright yellow at 1.0." width="760" height="76">
-      <p class="caption">Ensemble of ten networks. These are the same four frames as above, with the same color scale and threshold. Attribution again sits on the central deep convection, in a smaller region than the original model's.</p>
-    </figure>
-  </section>
-
-  <section id="v2">
-    <span class="label kicker">v2 &middot; research version &middot; December 2026</span>
-    <h2>v2: retrieving similar past storms versus predicting directly</h2>
-    <p class="lead">For v2 I widened the data to 304 Atlantic and East Pacific storms from 2017 to 2025 and asked a research question: is it better to find the most similar past storms and average what happened to them, or to have the network predict the answer directly? The rules for every test were written down before it ran, and the 2024&ndash;2025 storms were opened once, at the end.</p>
-    <p><a href="https://github.com/jazrs1/tc-analogs-public">Code, rules and results on GitHub</a> &middot; <a href="https://github.com/jazrs1/tc-analogs-public/blob/main/report/tc_analogs_report.pdf">Technical report (PDF, not peer-reviewed)</a></p>
-
-    <div class="metrics">
-      <div class="metric">
-        <span class="v">7.79 kt</span>
-        <span class="k label">current intensity, v1 recipe retrained on the v2 storms</span>
-      </div>
-      <div class="metric">
-        <span class="v">&minus;1.50 kt</span>
-        <span class="k label">24-hour change: retrieval minus direct prediction, test</span>
-      </div>
-      <div class="metric">
-        <span class="v">7 of 7</span>
-        <span class="k label">held-out seasons won by retrieval, 2017&ndash;2023</span>
+    <div>
+      <div class="more" style="margin-top:-15px;border-top:0">
+          <details>
+            <summary>The first headline was a favorable draw</summary>
+            <div><p>The first version of this page quoted 9.00 knots from one training run of the original model on three held-out storms (the 12.13 above is the same model on the 2025 storms). Retraining that recipe 33 times with different random seeds gave a mean of 10.05 knots on those three storms, with a spread of about 0.6 knots, and only one rerun in 33 did as well. A typical run is about 10 knots, which is why the headline now comes from averaging ten networks.</p></div>
+          </details>
+          <details>
+            <summary>More distinct storms helped most</summary>
+            <div><p>Going from the original 9 training storms to 19 shrank the underestimate on frames above 96 knots from 13.1 to 7.7 knots (5.4 knots) and lowered overall error by 1.6 knots on the nine development storms, across ten seeds each. A follow-up that held the frame count and intensity mix fixed got most of that gain (4.3 and 1.2 knots) from the extra storms alone, so the variety of storms, not the number of frames, did most of the work. The ensemble is ten networks trained on those 19 storms.</p></div>
+          </details>
+          <details>
+            <summary>Adding a few major hurricanes did not fix the high end</summary>
+            <div><p>By contrast, adding two category 5 storms, Beryl and Lee, to the nine original training storms did not reduce the category 4&ndash;5 underestimate on the held-out storms, across ten seeds per setup. Most of the strong-storm frames they added were category 3, so the test was weaker than planned. It is reported as a negative result.</p></div>
+          </details>
       </div>
     </div>
+  </section>
 
-    <h3 class="subhead">Better data</h3>
-    <p>My v1 recipe, a single-frame ResNet-18, retrained on the 2017&ndash;2022 storms of the new set, estimates current intensity with an average error of 7.79 knots on the 2024&ndash;2025 test storms: 530 best-track times from 43 storms, averaged over three training seeds (7.72, 7.53 and 8.11). The v1 ensemble above scored 9.78 knots on the six 2025 Atlantic storms. The storms, the test frames and the training data all differ, so the two numbers are not a head-to-head comparison.</p>
+  <section class="sec" id="gradcam">
+    <h2>What the networks look at</h2>
+    <div class="maps" id="gradcam-ensemble">
+      <p>Grad-CAM shows which regions of a frame pushed the wind estimate up. On strong storms, both the ensemble and the original single model look at the cold central overcast, far more than chance would explain, and most clearly at the intensities where they are least accurate.</p>
+      <fieldset class="switch">
+        <legend>Which model&rsquo;s attention to show</legend>
+        <label><input type="radio" name="look" id="look-ensemble" checked>Ensemble</label>
+        <label><input type="radio" name="look" id="look-single">Original model</label>
+      </fieldset>
+      <div class="frames frames-4">
+            <div>
+              <div class="stack">
+                <img src="figures/ensemble_ian_140kt.png" alt="The same Ian frame with the ensemble's Grad-CAM wash, a compact region over the center of the dense overcast." class="ensemble" loading="lazy" width="224" height="224">
+                <img src="figures/ian_140kt.png" alt="Infrared satellite frame of Hurricane Ian near peak intensity, overlaid with a Grad-CAM wash concentrated over the central dense overcast." class="single" loading="lazy" width="224" height="224">
+              </div>
+              <p class="label">Ian, 28 Sep 2022<br>140 kt</p>
+            </div>
+            <div>
+              <div class="stack">
+                <img src="figures/ensemble_beryl_145kt.png" alt="The same Beryl frame with the ensemble's Grad-CAM wash, a compact region over the center of the dense overcast." class="ensemble" loading="lazy" width="224" height="224">
+                <img src="figures/beryl_145kt.png" alt="Infrared satellite frame of Hurricane Beryl near peak intensity, overlaid with a Grad-CAM wash concentrated over the central dense overcast." class="single" loading="lazy" width="224" height="224">
+              </div>
+              <p class="label">Beryl, 2 Jul 2024<br>145 kt</p>
+            </div>
+            <div>
+              <div class="stack">
+                <img src="figures/ensemble_lee_145kt.png" alt="The same Lee frame with the ensemble's Grad-CAM wash, a compact region over the center of the dense overcast." class="ensemble" loading="lazy" width="224" height="224">
+                <img src="figures/lee_145kt.png" alt="Infrared satellite frame of Hurricane Lee near peak intensity, overlaid with a Grad-CAM wash concentrated over the central dense overcast." class="single" loading="lazy" width="224" height="224">
+              </div>
+              <p class="label">Lee, 8 Sep 2023<br>145 kt</p>
+            </div>
+            <div>
+              <div class="stack">
+                <img src="figures/ensemble_sam_135kt.png" alt="The same Sam frame with the ensemble's Grad-CAM wash, a compact region over the center of the dense overcast." class="ensemble" loading="lazy" width="224" height="224">
+                <img src="figures/sam_135kt.png" alt="Infrared satellite frame of Hurricane Sam near peak intensity, overlaid with a Grad-CAM wash concentrated over the central dense overcast." class="single" loading="lazy" width="224" height="224">
+              </div>
+              <p class="label">Sam, 26 Sep 2021<br>135 kt</p>
+            </div>
+      </div>
+      <p class="scale label"><span>0.5</span><i></i><span>1.0</span></p>
+      <p class="caption">Attention is scaled to 1 at the strongest point of each frame, and nothing is drawn below 0.5. Four storms near peak intensity. None of the networks trained on them, but they are development storms, not a test. Attention covers the dense overcast as a filled region, not a ring on the eyewall. The ensemble&rsquo;s is tighter.</p>
 
-    <h3 class="subhead">Analog retrieval versus direct regression</h3>
-    <p>One network, trained to predict how much a storm's wind will change over the next 24 hours, is read out two ways: its own prediction, or the weighted average change of its 50 most similar past cases in the network's feature space, at most one per storm. On the 2024&ndash;2025 test storms, retrieval had the lower error: 13.47 against 14.97 knots, a difference of 1.50 knots (95% interval 0.78 to 2.29). Before that, holding out each season from 2017 to 2023 in turn, retrieval won in all seven seasons, by 1.74 knots overall. <strong>The test result is driven by the East Pacific:</strong> the difference there was &minus;2.09 knots (95% interval &minus;3.15 to &minus;1.16), against &minus;0.58 knots (&minus;1.58 to +0.34) in the Atlantic, where the interval crosses zero. These by-basin numbers are descriptive, not pre-registered.</p>
+      <div class="more">
+          <details>
+            <summary>The numbers, over 454 frames above 96 knots</summary>
+            <div>
+            <table>
+              <thead><tr><th scope="col">Same 454 frames, four storms</th><th scope="col">Original</th><th scope="col">Ensemble</th></tr></thead>
+              <tbody>
+              <tr><td>Correlation with cold cloud, mean</td><td>+0.57</td><td>+0.51</td></tr>
+              <tr><td>Correlation with cold cloud, median</td><td>+0.61</td><td>+0.53</td></tr>
+              <tr><td>Frames with a negative correlation</td><td>3</td><td>6</td></tr>
+              <tr><td>Share of the median frame above 0.5</td><td>40%</td><td>24%</td></tr>
+              </tbody>
+            </table>
+            <p class="caption">The ensemble&rsquo;s peak also sits closer to the coldest pixel.</p>
+            </div>
+          </details>
+          <details>
+            <summary>On weak storms there is no reliable pattern</summary>
+            <div class="weak">
+              <img src="figures/ian_30kt.png" alt="Infrared satellite frame of Hurricane Ian at 30 knots, overlaid with a Grad-CAM wash away from the storm's center." loading="lazy" width="224" height="224">
+              <p class="caption">Ian at 30 knots on 22 September 2022, original model. The attributed region sits in a corner of the frame, away from the storm&rsquo;s most organized convection. That placement isn&rsquo;t consistent across weak frames as a group: below hurricane strength the measurement is noisy, with no reliable direction.</p>
+            </div>
+          </details>
+          <details>
+            <summary>How the maps are made</summary>
+            <div><p>The network&rsquo;s last convolutional layer is the final place where what it detected still has a location attached, so weighting those feature maps by the gradient of the predicted wind speed shows which regions raised the estimate. That layer is a 7 by 7 grid before it is stretched back over the frame. Each cell covers roughly 85 kilometers of the 600 kilometer crop, so the maps show regions, not fine structure. For the ensemble, each of the ten networks gets its own map, scaled from 0 to 1; the ensemble&rsquo;s map is their average, rescaled the same way.</p></div>
+          </details>
+      </div>
+    </div>
+  </section>
 
-    <table>
-      <thead>
-        <tr><th>Test</th><th>Retrieval minus direct (kt), 95% interval</th><th>Passed</th></tr>
-      </thead>
-      <tbody>
-        <tr><td>Held-out seasons, 2017&ndash;2023 (won 7 of 7)</td><td>&minus;1.74<br>(&minus;2.21 to &minus;1.29)</td><td>Yes</td></tr>
-        <tr><td>Test storms, 2024&ndash;2025</td><td>&minus;1.50<br>(&minus;2.29 to &minus;0.78)</td><td>Yes</td></tr>
-      </tbody>
-    </table>
-    <p class="caption">Average error of the 24-hour intensity change; negative means retrieval was better. The interval comes from resampling whole storms. A test passes only if the whole interval is below zero.</p>
+  <section class="sec" id="v2">
+    <h2>Version 2: will it strengthen?</h2>
+    <div>
+      <p class="lead">For v2 I widened the data to 304 Atlantic and East Pacific storms from 2017 to 2025 and asked a research question about the next 24 hours: is it better to find the most similar past storms and average what happened to them (retrieval), or to have the network predict the answer directly?</p>
+      <p>One network, trained to predict how much a storm&rsquo;s wind will change over the next 24 hours, is read out both ways: its own prediction, or the weighted average change of its 50 most similar past cases, at most one per storm. On the 2024&ndash;2025 test storms, the similar storms had the lower error: 13.47 against 14.97 knots.</p>
 
-    <h3 class="subhead">What didn&rsquo;t work</h3>
-    <ul class="learned">
-      <li><strong>The standard statistical model is still better.</strong> SHIPS-IR, a model built on environmental measurements such as wind shear and ocean heat, had lower error on the test storms than any of the satellite-only methods (11.72 knots, against 13.29 for retrieval on the same cases), and adding the similar-storm forecasts to it did not help (11.87). NHC&rsquo;s official forecasts were far better than all of them, at 8.34 knots.</li>
-      <li><strong>Retrieval misses rapid intensification.</strong> Averaging 50 past cases pulls extreme forecasts toward the middle. On the 44 test cases that strengthened by 30 knots or more in a day, retrieval was off by 27 to 29 knots, worse than the direct prediction at 23.</li>
-      <li><strong>The second planned test failed.</strong> Whether retrieval estimates current intensity better than my v1 recipe: on the test storms it did not (8.08 against 7.79 knots), although it had passed narrowly in the season-by-season check.</li>
-      <li><strong>The special loss function made little difference.</strong> Retrieval with a loss designed to make similar storms sit close together (PDAL) showed no resolved difference from an ordinary network&rsquo;s features on the 2023 validation season. On the test storms it had a small advantage (&minus;0.39 knots, 95% interval &minus;0.69 to &minus;0.09), but that comparison is descriptive, not pre-registered.</li>
-      <li><strong>Gains on the tuning season didn&rsquo;t last.</strong> I tuned everything on the 2023 season, and some improvements seen there, such as adding the similar-storm forecasts to SHIPS-IR, disappeared when each season was held out in turn. That is why each test&rsquo;s rule was written down before it ran.</li>
-    </ul>
+      <table class="forest grow">
+        <thead><tr><th scope="col">Similar storms minus direct prediction</th><th scope="col" class="track"><span class="ends"><span>&larr; similar storms better</span></span></th><th scope="col">Knots, 95% interval</th></tr></thead>
+        <tbody>
+            <tr><td>Seasons 2017&ndash;2023, each held out in turn</td><td class="track"><span aria-hidden="true" style="--m:39.1%"><i style="--a:28.7%;--b:49.1%"></i><u></u></span></td><td><b>&minus;1.74</b><br>&minus;2.21 to &minus;1.29</td></tr>
+            <tr><td>Test storms, 2024&ndash;2025</td><td class="track"><span aria-hidden="true" style="--m:44.4%"><i style="--a:26.9%;--b:60.4%"></i><u></u></span></td><td><b>&minus;1.50</b><br>&minus;2.29 to &minus;0.78</td></tr>
+            <tr class="group"><td colspan="3">The test storms by ocean. Descriptive, not pre-registered.</td></tr>
+            <tr><td>East Pacific</td><td class="track"><span aria-hidden="true" style="--m:31.3%"><i style="--a:7.8%;--b:52.0%"></i><u></u></span></td><td><b>&minus;2.09</b><br>&minus;3.15 to &minus;1.16</td></tr>
+            <tr class="open"><td>Atlantic</td><td class="track"><span aria-hidden="true" style="--m:64.9%"><i style="--a:42.7%;--b:85.3%"></i><u></u></span></td><td><b>&minus;0.58</b><br>&minus;1.58 to +0.34</td></tr>
+        </tbody>
+      </table>
+      <p class="caption">Mean absolute error of the 24-hour wind change; left of the line, similar storms were better. The first two are the planned tests, and both passed: a test passes only if its whole interval is below zero. Similar storms won in all seven held-out seasons. <strong>The test result is driven by the East Pacific.</strong> In the Atlantic alone the interval crosses zero.</p>
+      <p style="margin-top:24px">The rules for every test were written down before it ran, and the 2024&ndash;2025 test was run once, at the end. Six of its 43 storms, Beryl and Milton among them, had already appeared in v1&rsquo;s training or development; no v2 network was trained on them.</p>
+      <p><a href="https://github.com/jazrs1/tc-analogs-public">Code, rules and results on GitHub</a><br><a href="https://github.com/jazrs1/tc-analogs-public/blob/main/report/tc_analogs_report.pdf">Technical report (PDF, not peer-reviewed)</a></p>
+
+      <h3>It doesn&rsquo;t beat models that know the environment</h3>
+      <table class="sizes grow">
+        <thead><tr><th scope="col">24-hour error, 2024&ndash;2025 test storms</th><th scope="col" class="track"></th><th scope="col">Knots</th></tr></thead>
+        <tbody>
+            <tr><td>National Hurricane Center</td><td class="track"><span aria-hidden="true"><i style="--a:0%;--b:41.7%"></i></span></td><td>8.34</td></tr>
+            <tr><td>My model on SHIPS data</td><td class="track"><span aria-hidden="true"><i style="--a:0%;--b:58.6%"></i></span></td><td>11.72</td></tr>
+            <tr><td>The same, plus similar storms</td><td class="track"><span aria-hidden="true"><i style="--a:0%;--b:59.3%"></i></span></td><td>11.87</td></tr>
+            <tr class="mine"><td>Similar storms alone (PDAL)</td><td class="track"><span aria-hidden="true"><i style="--a:0%;--b:66.5%"></i></span></td><td>13.29</td></tr>
+            <tr><td>Assume no change</td><td class="track"><span aria-hidden="true"><i style="--a:0%;--b:79.8%"></i></span></td><td>15.97</td></tr>
+        </tbody>
+      </table>
+      <p class="caption">The satellite-only methods lose to a model I trained on the data behind NOAA&rsquo;s SHIPS scheme: wind shear, ocean heat, satellite statistics and the storm&rsquo;s current best-track wind. It is my own stand-in, not the operational SHIPS forecast. Adding the similar storms, here from the PDAL network described below, did not help. The Hurricane Center&rsquo;s official forecasts were far better than all of them. Their error is over 523 cases, the others over the same 512.</p>
+
+      <h3>What else didn&rsquo;t work</h3>
+      <div class="more" style="margin-top:0">
+          <details>
+            <summary>Retrieval misses rapid intensification</summary>
+            <div><p>Averaging 50 past cases pulls extreme forecasts toward the middle. On the 44 test cases that strengthened by 30 knots or more in a day, retrieval was off by 27 to 29 knots, worse than the direct prediction at 23.</p></div>
+          </details>
+          <details>
+            <summary>The second planned test failed</summary>
+            <div><p>Whether retrieval estimates current intensity better than my v1 recipe: on the test storms it did not (8.08 against 7.79 knots), although it had passed narrowly in the season-by-season check.</p></div>
+          </details>
+          <details>
+            <summary>The special loss function made little difference</summary>
+            <div><p>Retrieval with a loss designed to make similar storms sit close together (PDAL) showed no resolved difference from an ordinary network&rsquo;s features on the 2023 validation season. On the test storms it had a small advantage (&minus;0.39 knots, 95% interval &minus;0.69 to &minus;0.09), but that comparison is descriptive, not pre-registered.</p></div>
+          </details>
+          <details>
+            <summary>Gains on the tuning season didn&rsquo;t last</summary>
+            <div><p>I tuned everything on the 2023 season, and some improvements seen there, such as adding the similar-storm forecasts to the SHIPS-data model, disappeared when each season was held out in turn. That is why each test&rsquo;s rule was written down before it ran.</p></div>
+          </details>
+      </div>
+
+      <h3>Current intensity, with more storms</h3>
+      <p>My v1 recipe, a single-frame ResNet-18, retrained on the 2017&ndash;2022 storms of the new set, estimates current intensity with an average error of 7.79 knots on the 2024&ndash;2025 test storms: 530 best-track times from 43 storms, averaged over three training seeds (7.72, 7.53 and 8.11). The v1 ensemble above scored 9.78 knots on the six 2025 Atlantic storms. The storms, the test frames and the training data all differ, so the two numbers are not a head-to-head comparison.</p>
+    </div>
   </section>
 
   <footer>
-    <a href="https://github.com/jazrs1/hurricane-intensity">Source and data pipeline on GitHub</a>
+    <span>John Azer, December 2026</span>
+    <a href="https://github.com/jazrs1/hurricane-intensity">Code on GitHub</a>
     <a href="https://www.nhc.noaa.gov/data/#hurdat">HURDAT2 best track</a>
   </footer>
 
-</div>
-
-<script>
-(function () {
-  "use strict";
-
-  var section = document.getElementById("ian-scrubber");
-  if (!section) return;
-
-  var frameImg = document.getElementById("ian-frame");
-  var range = document.getElementById("ian-range");
-  var status = document.getElementById("ian-status");
-  var chartBox = document.getElementById("ian-chart");
-  var elTime = document.getElementById("ian-time");
-  var elTruth = document.getElementById("ian-truth");
-  var elPred = document.getElementById("ian-pred");
-  var elDiff = document.getElementById("ian-diff");
-  var elKind = document.getElementById("ian-kind");
-  var playBtn = document.getElementById("ian-play");
-  var dateStart = document.getElementById("ian-date-start");
-  var dateEnd = document.getElementById("ian-date-end");
-
-  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  var MINUS = "\u2212";
-  var W = 720, PAD_R = 8;
-
-  // A phone has vertical room to spare, and eight days of storm squeezed into
-  // 67px hides the peak and the crossover. The viewBox gets taller rather than
-  // the rendered box getting stretched, so scaling stays uniform and strokes
-  // keep their weight.
-  var narrowMq = window.matchMedia
-    ? window.matchMedia("(max-width: 620px)")
-    : { matches: false };
-
-  // TICK is in viewBox units. The narrow build is drawn at roughly 0.39 of
-  // its viewBox, so 28 units lands near 11px on screen; PAD_L widens to make
-  // room for the bigger labels.
-  function chartGeom() {
-    return narrowMq.matches
-      ? { H: 300, PAD_T: 44, PAD_B: 46, PAD_L: 62, FIX: 14, TICK: 28, XTICK: 11 }
-      : { H: 152, PAD_T: 20, PAD_B: 40, PAD_L: 34, FIX: 6, TICK: 10, XTICK: 11 };
-  }
-
-  var geomNow = chartGeom();
-
-  var scrubBox = section.querySelector(".scrub");
-
-  var frames = [];
-  var stormName = "Ian";
-  var preloaded = [];
-  var chartSvg = null;
-  var marker = null, dotTruth = null, dotPred = null;
-  var xOf = null, yOf = null;
-  var scrubIndex = 0;
-  var previewIndex = null;
-  var drawnIndex = -1;
-  var queuedIndex = null;
-  var queuedRaf = null;
-  var playing = false;
-  var playTimer = null;
-  var reduceMotion = window.matchMedia
-    ? window.matchMedia("(prefers-reduced-motion: reduce)")
-    : { matches: false };
-
-  function pad(n, width) {
-    var out = String(n);
-    while (out.length < width) out = "0" + out;
-    return out;
-  }
-
-  // Mirrors the zero-padding scripts/export_scrubber.py gives the filenames.
-  function frameUrl(i, count) {
-    return "frames/ian/" + pad(i, Math.max(3, String(count - 1).length)) + ".png";
-  }
-
-  function stamp(iso) {
-    var d = new Date(iso);
-    if (isNaN(d.getTime())) return iso;
-    return pad(d.getUTCDate(), 2) + " " + MONTHS[d.getUTCMonth()] + " " + d.getUTCFullYear() +
-      " \u00b7 " + pad(d.getUTCHours(), 2) + ":" + pad(d.getUTCMinutes(), 2) + " UTC";
-  }
-
-  function kt(v) { return v.toFixed(1) + " kt"; }
-
-  function shortDate(iso) {
-    var d = new Date(iso);
-    if (isNaN(d.getTime())) return "";
-    return d.getUTCDate() + " " + MONTHS[d.getUTCMonth()];
-  }
-
-  function signed(v) {
-    return (v < 0 ? MINUS : "+") + Math.abs(v).toFixed(1) + " kt";
-  }
-
-  function svgEl(tag, attrs) {
-    var el = document.createElementNS("http://www.w3.org/2000/svg", tag);
-    for (var k in attrs) el.setAttribute(k, attrs[k]);
-    return el;
-  }
-
-  function buildChart(storm) {
-    var n = frames.length;
-    var geom = chartGeom();
-    geomNow = geom;
-    var H = geom.H, PAD_T = geom.PAD_T, PAD_B = geom.PAD_B, PAD_L = geom.PAD_L;
-    var top = 0;
-    for (var i = 0; i < n; i++) {
-      top = Math.max(top, frames[i].truth, frames[i].pred);
-    }
-    var yMax = Math.max(40, Math.ceil(top / 40) * 40);
-    var plotW = W - PAD_L - PAD_R;
-    var plotH = H - PAD_T - PAD_B;
-    var base = PAD_T + plotH;
-
-    xOf = function (i) {
-      return n > 1 ? PAD_L + (i * plotW) / (n - 1) : PAD_L + plotW / 2;
-    };
-    yOf = function (v) {
-      return PAD_T + plotH - (v / yMax) * plotH;
-    };
-
-    var svg = svgEl("svg", {
-      viewBox: "0 0 " + W + " " + H,
-      role: "img",
-      "aria-labelledby": "ian-chart-title"
-    });
-    var title = svgEl("title", { id: "ian-chart-title" });
-    title.textContent = "Best-track and predicted wind speed across " + storm + ", " + n +
-      " hourly frames in knots, with a marker at the frame shown above.";
-    svg.appendChild(title);
-
-    for (var t = 0; t <= yMax; t += 40) {
-      svg.appendChild(svgEl("line", {
-        "class": "grid", x1: PAD_L, x2: W - PAD_R, y1: yOf(t), y2: yOf(t)
-      }));
-      var lab = svgEl("text", {
-        "class": "tick", x: PAD_L - 7, y: yOf(t) + geom.TICK * 0.35,
-        "font-size": geom.TICK, "text-anchor": "end"
-      });
-      lab.textContent = t;
-      svg.appendChild(lab);
-    }
-
-    var unit = svgEl("text", {
-      "class": "axis-unit", x: PAD_L - 7, y: PAD_T - geom.TICK * 0.7,
-      "font-size": geom.TICK, "text-anchor": "end"
-    });
-    unit.textContent = "kt";
-    svg.appendChild(unit);
-
-    for (var f = 0; f < n; f++) {
-      if (!frames[f].is_interpolated) {
-        svg.appendChild(svgEl("line", {
-          "class": "fix", x1: xOf(f), x2: xOf(f), y1: base + 2, y2: base + 2 + geom.FIX
-        }));
-      }
-    }
-
-    var xStep = Math.max(1, Math.round((n - 1) / 4));
-    for (var d = 0; d < n; d += xStep) {
-      var anchor = d === 0 ? "start" : (d + xStep >= n ? "end" : "middle");
-      var xt = svgEl("text", {
-        "class": "xtick", x: xOf(d), y: base + 2 + geom.FIX + 14,
-        "font-size": geom.XTICK, "text-anchor": anchor
-      });
-      xt.textContent = shortDate(frames[d].time);
-      svg.appendChild(xt);
-    }
-
-    var ptsTruth = [], ptsPred = [];
-    for (var j = 0; j < n; j++) {
-      ptsTruth.push(xOf(j).toFixed(2) + "," + yOf(frames[j].truth).toFixed(2));
-      ptsPred.push(xOf(j).toFixed(2) + "," + yOf(frames[j].pred).toFixed(2));
-    }
-    svg.appendChild(svgEl("polyline", { "class": "line-truth", points: ptsTruth.join(" ") }));
-    svg.appendChild(svgEl("polyline", { "class": "line-pred", points: ptsPred.join(" ") }));
-
-    marker = svgEl("line", { "class": "marker", x1: xOf(0), x2: xOf(0), y1: PAD_T, y2: base });
-    dotTruth = svgEl("circle", { "class": "dot-truth", cx: xOf(0), cy: yOf(frames[0].truth), r: 2.6 });
-    dotPred = svgEl("circle", { "class": "dot-pred", cx: xOf(0), cy: yOf(frames[0].pred), r: 2.6 });
-    svg.appendChild(marker);
-    svg.appendChild(dotTruth);
-    svg.appendChild(dotPred);
-
-    chartBox.appendChild(svg);
-    chartSvg = svg;
-  }
-
-  // Crossing the breakpoint changes the viewBox, so the chart is rebuilt and
-  // rebound, then repainted at whatever frame is currently showing.
-  function rebuildChart() {
-    if (!frames.length) return;
-    chartBox.textContent = "";
-    buildChart(stormName);
-    bindChart();
-    paint(previewIndex === null ? scrubIndex : previewIndex);
-  }
-
-  // The readout and the chart marker. Kept separate from the image swap so
-  // that leaving the chart can restore everything synchronously.
-  function paint(i) {
-    var f = frames[i];
-    elTime.textContent = stamp(f.time);
-    elTruth.textContent = kt(f.truth);
-    elPred.textContent = kt(f.pred);
-    elDiff.textContent = signed(f.pred - f.truth);
-    elKind.textContent = f.is_interpolated ? "interpolated" : "six-hourly fix";
-
-    marker.setAttribute("x1", xOf(i));
-    marker.setAttribute("x2", xOf(i));
-    dotTruth.setAttribute("cx", xOf(i));
-    dotTruth.setAttribute("cy", yOf(f.truth));
-    dotPred.setAttribute("cx", xOf(i));
-    dotPred.setAttribute("cy", yOf(f.pred));
-  }
-
-  // Only ever assigns a URL that preload() already fetched and decoded, so the
-  // swap is served from memory and paints in the same frame. Skipping the
-  // assignment when the index has not changed keeps a slow drag from touching
-  // the DOM on every pointer event.
-  function showImage(i) {
-    if (i === drawnIndex) return;
-    drawnIndex = i;
-    var f = frames[i];
-    frameImg.src = preloaded[i] ? preloaded[i].src : frameUrl(i, frames.length);
-    frameImg.alt = "Infrared satellite frame of Hurricane Ian at " + stamp(f.time) +
-      ", best-track wind " + kt(f.truth) + ".";
-  }
-
-  // One pending frame at a time: pointer events between now and the next paint
-  // collapse into a single update, and the numbers, the marker and the image
-  // all change together rather than a frame apart.
-  function queueDraw(i) {
-    queuedIndex = i;
-    if (queuedRaf !== null) return;
-    queuedRaf = requestAnimationFrame(function () {
-      queuedRaf = null;
-      paint(queuedIndex);
-      showImage(queuedIndex);
-    });
-  }
-
-  function cancelQueued() {
-    if (queuedRaf === null) return;
-    cancelAnimationFrame(queuedRaf);
-    queuedRaf = null;
-  }
-
-  function render(i) {
-    var f = frames[i];
-    scrubIndex = i;
-    cancelQueued();
-    if (previewIndex !== null) {
-      previewIndex = null;
-      scrubBox.classList.remove("previewing");
-    }
-    showImage(i);
-    paint(i);
-    range.setAttribute("aria-valuetext",
-      "Frame " + (i + 1) + " of " + frames.length + ", " + stamp(f.time) +
-      ", best track " + kt(f.truth) + ", model " + kt(f.pred) + ", " +
-      (f.is_interpolated ? "interpolated label" : "true six-hourly fix") + ".");
-  }
-
-  function preview(i) {
-    if (i === previewIndex) return;
-    if (i === scrubIndex) { endPreview(); return; }
-    previewIndex = i;
-    scrubBox.classList.add("previewing");
-    queueDraw(i);
-  }
-
-  function endPreview() {
-    if (previewIndex === null) return;
-    previewIndex = null;
-    cancelQueued();
-    scrubBox.classList.remove("previewing");
-    paint(scrubIndex);
-    showImage(scrubIndex);
-  }
-
-  function indexAt(clientX) {
-    var r = chartSvg.getBoundingClientRect();
-    if (!r.width) return scrubIndex;
-    var units = ((clientX - r.left) / r.width) * W;
-    var t = (units - geomNow.PAD_L) / (W - geomNow.PAD_L - PAD_R);
-    var i = Math.round(t * (frames.length - 1));
-    return Math.max(0, Math.min(frames.length - 1, i));
-  }
-
-  // Steps one frame at a time, slow enough to read the numbers, and stops
-  // itself at the last frame. Any manual scrub or chart click cancels it.
-  function stopPlay() {
-    if (playTimer !== null) { clearTimeout(playTimer); playTimer = null; }
-    if (!playing) return;
-    playing = false;
-    playBtn.textContent = "Play";
-    playBtn.setAttribute("aria-pressed", "false");
-  }
-
-  function startPlay() {
-    if (reduceMotion.matches || playing) return;
-    if (scrubIndex >= frames.length - 1) {
-      range.value = 0;
-      render(0);
-    }
-    playing = true;
-    playBtn.textContent = "Pause";
-    playBtn.setAttribute("aria-pressed", "true");
-    step();
-  }
-
-  function step() {
-    playTimer = setTimeout(function () {
-      if (!playing) return;
-      var next = scrubIndex + 1;
-      if (next > frames.length - 1) { stopPlay(); return; }
-      range.value = next;
-      render(next);
-      step();
-    }, 130);
-  }
-
-  // Hover reads the chart without moving the scrubber; a click commits.
-  // Touch never previews, so a tap cannot leave the readout stranded on a
-  // frame the scrubber is not on.
-  function bindChart() {
-    chartSvg.addEventListener("pointermove", function (e) {
-      if (e.pointerType === "touch") return;
-      preview(indexAt(e.clientX));
-    });
-    chartSvg.addEventListener("pointerleave", endPreview);
-    chartSvg.addEventListener("pointercancel", endPreview);
-    chartSvg.addEventListener("click", function (e) {
-      var i = indexAt(e.clientX);
-      stopPlay();
-      range.value = i;
-      render(i);
-    });
-  }
-
-  // Hold a reference to every decoded image, so scrubbing never waits on a
-  // network round trip or on a cache eviction.
-  function preload(count) {
-    return new Promise(function (resolve) {
-      var pending = count, settled = 0, loaded = 0;
-      for (var i = 0; i < count; i++) {
-        (function (idx) {
-          var img = new Image();
-          preloaded.push(img);
-          var done = function (ok) {
-            if (ok) loaded++;
-            settled++;
-            status.textContent = "Loading frames\u2026 " + settled + " of " + count;
-            if (--pending === 0) resolve(loaded);
-          };
-          img.onload = function () {
-            if (img.decode) {
-              img.decode().then(function () { done(true); }, function () { done(true); });
-            } else {
-              done(true);
-            }
-          };
-          img.onerror = function () { done(false); };
-          img.src = frameUrl(idx, count);
-        })(i);
-      }
-    });
-  }
-
-  fetch("frames/ian.json", { cache: "no-cache" }).then(function (r) {
-    if (!r.ok) throw new Error("HTTP " + r.status);
-    return r.json();
-  }).then(function (data) {
-    if (!data || !Array.isArray(data.frames) || !data.frames.length) throw new Error("no frames");
-    frames = data.frames.slice().sort(function (a, b) { return a.index - b.index; });
-    section.hidden = false;
-    status.textContent = "Loading frames\u2026 0 of " + frames.length;
-    range.max = frames.length - 1;
-    range.setAttribute("aria-busy", "true");
-    stormName = data.storm || "Ian";
-    buildChart(stormName);
-    return preload(frames.length);
-  }).then(function (loaded) {
-    if (!loaded) throw new Error("nothing loaded");
-    render(0);
-    range.value = 0;
-    range.disabled = false;
-    range.removeAttribute("aria-busy");
-    status.hidden = true;
-    // Only user input fires this; setting range.value in code does not.
-    range.addEventListener("input", function () {
-      stopPlay();
-      render(Number(range.value));
-    });
-    bindChart();
-    if (narrowMq.addEventListener) {
-      narrowMq.addEventListener("change", rebuildChart);
-    } else if (narrowMq.addListener) {
-      narrowMq.addListener(rebuildChart);
-    }
-
-    dateStart.textContent = shortDate(frames[0].time);
-    dateEnd.textContent = shortDate(frames[frames.length - 1].time);
-    if (reduceMotion.matches) {
-      playBtn.remove();
-    } else {
-      playBtn.addEventListener("click", function () {
-        if (playing) { stopPlay(); } else { startPlay(); }
-      });
-    }
-  }).catch(function () {
-    section.remove();
-    var link = document.querySelector('.jump a[href="#ian-scrubber"]');
-    if (link) {
-      if (link.nextElementSibling) link.nextElementSibling.remove();
-      link.remove();
-    }
-  });
-})();
-</script>
-
+</main>
 </body>
 </html>

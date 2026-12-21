@@ -116,3 +116,17 @@ Numbers this rewrite didn't touch (Michael's frames, the method steps 01–05 an
 | reproducing | PyTorch, torchvision, matplotlib unpinned | `requirements.txt`, `requirements-dev.txt` (neither lists them) |
 
 Removed from the previous README as superseded or untraced: the 9.00 / 9.50 kt headline and its category table, 15 storms and 2,092 crops, the crop-shape ranges, the six-NaN-crop account, the Dvorak comparison, the training GPU and Python 3.13, the category 1 analysis, and the class-imbalance plan under "What I would do next".
+
+## Page rebuild, December 2026 (branch audit-opus-5-6)
+
+The page was rebuilt around the storm player. Every number carried over keeps its source above; `tests/test_site_numbers.py` checks the two 2025 tables, the headline figures and Ian's readings against the committed CSVs. What is new on the page:
+
+| Page text | Value | Source |
+|---|---|---|
+| player, still frame | 28 Sep 12Z, best track 140, model 118 | `site/frames/ian.json` frame 139 |
+| forest plot | −1.74 [−2.21, −1.29]; −1.50 [−2.29, −0.78]; East Pacific −2.09 [−3.15, −1.16]; Atlantic −0.58 [−1.58, +0.34] | tc-analogs-public `docs/results/verify_v1.md`, `test_results.md`, `test_results_by_basin.md` |
+| 24-hour error bars | NHC 8.34 (523 cases); SHIPS-data model 11.72, with similar storms 11.87, similar storms alone 13.29, no change 15.97 (512 cases) | tc-analogs-public `docs/results/test_results.md`, "Baselines" |
+| "my own stand-in, not the operational SHIPS forecast" | gradient-boosted trees on SHIPS developmental predictors at t = 0 and best-track intensity | tc-analogs-public `report/tc_analogs_report.pdf`, section 3 |
+| "Six of its 43 storms … had already appeared in v1" | AL022024, AL122024 (`storms_holdout_h9.txt`); AL042024, AL092024, AL142024, AL182024 (`storms_train_expanded.txt`) | those lists against tc-analogs-public `configs/analog_splits.json` "test"; AL012024 is also in both but has no usable test window |
+
+`scripts/build_ian_atlas.py` packs the frame PNGs into `site/frames/ian-N.webp` (lossy, about 1.8 of 255 gray levels mean error); the Michael frames are still the exact network input.
