@@ -41,7 +41,7 @@
   <section class="opening" id="ian-scrubber">
     <div class="intro">
       <h1>Estimating a hurricane&rsquo;s wind from a single satellite frame</h1>
-      <p>Ten convolutional networks, averaged. They were trained on 2,081 infrared crops from 19 Atlantic storms, labeled against the NOAA best track, and tested once on the 2025 season. A <a href="#v2">second version</a> asks how the wind will change in the next day.</p>
+      <p>Ten convolutional networks, averaged. They were trained on 2,081 infrared crops from 19 Atlantic storms of 2018 to 2024, labeled against the NOAA best track, and tested once on the 2025 season. A <a href="#v2">second version</a> asks how the wind will change in the next day.</p>
     </div>
 
     <div class="player" role="group" aria-label="Hurricane Ian, hour by hour">
@@ -55,7 +55,7 @@
           <div><dt class="label"><i class="key"></i>Best track</dt><dd><span id="truth">140</span><small>kt</small></dd></div>
           <div class="model"><dt class="label"><i class="key"></i>Model</dt><dd><span id="pred">118</span><small>kt</small></dd></div>
           <div><dt class="label">Difference</dt><dd><span id="diff">&minus;22</span><small>kt</small></dd></div>
-          <div class="when"><dt class="label">Hurricane Ian, 2022</dt><dd id="when">28 Sep, 12:00 UTC</dd></div>
+          <div class="when"><dt class="label">Ian 2022, <span id="kind">six-hourly fix</span></dt><dd id="when">28 Sep, 12:00 UTC</dd></div>
         </dl>
         <div class="chart" id="chart" hidden>
           <input type="range" id="scrub" min="0" max="196" step="1" value="139" aria-label="Hour of Hurricane Ian">
@@ -65,7 +65,7 @@
           <p class="label" id="note" role="status">Drag the chart to move through the storm. Dots are six-hourly fixes; between them the best track is interpolated.</p>
         </div>
       </div>
-      <p class="caption">Every hour of Hurricane Ian, from a depression near the Windward Islands to landfall in South Carolina. Ian is one of nine storms held out during development, so each reading is the ensemble&rsquo;s estimate for a storm it never trained on. Before the peak it stays within about seven knots on average. At the 140-knot peak it reads 118, and afterward it runs about eleven knots low.</p>
+      <p class="caption">Every hour of Hurricane Ian, from a depression near the Windward Islands on 22 September to landfall in South Carolina on the 30th. Ian is one of nine storms held out during development, so each reading is the ensemble&rsquo;s estimate for a storm it never trained on. Before the peak it stays within about seven knots on average. At the 140-knot peak it reads 118, its highest reading anywhere is 126, and after the peak it runs about eleven knots low. Its line is the busier one because it answers every frame on its own, while the best track can only bend at a fix.</p>
     </div>
 
     <dl class="metrics">
@@ -146,7 +146,7 @@
       <ol class="method">
           <li><h3>Prepare storm records</h3>Parse the NOAA HURDAT2 best track, drop entries the record marks extratropical, and interpolate the six-hourly fixes to hourly samples (3-hourly for ten of the 19 training storms).</li>
           <li><h3>Match satellite scans</h3>Match each position to the nearest GOES-16 ABI band 13 scan (GOES-19 for the 2025 test), accepting a time offset of up to ten minutes and logging it.</li>
-          <li><h3>Crop storm imagery</h3>Cut a 600 kilometer box around the storm center, working in the satellite's own fixed-grid projection so the box stays square on the ground.</li>
+          <li><h3>Crop storm imagery</h3>Cut a 600 kilometer box around the storm center, working in the satellite's own fixed-grid projection so the box stays square on the ground. Frames with missing data are dropped.</li>
           <li><h3>Normalize and regress</h3>Clamp brightness temperature to 180&ndash;320 K, resize to 224 by 224, and regress wind speed directly with a ResNet-18.</li>
           <li><h3>Split by storm</h3>Split the data by storm rather than by frame. Hourly frames of the same storm are near-duplicates, so a random split would leak the answer.</li>
           <li><h3>Train ten, average them</h3>Train the same network ten times on the 19 training storms (L1 loss, 25 epochs) with different random seeds, keep each run's checkpoint with the lowest validation error, and average the ten predictions with equal weight. The ten are then frozen by hash.</li>
@@ -177,7 +177,7 @@
   <section class="sec" id="gradcam">
     <h2>What the networks look at</h2>
     <div class="maps" id="gradcam-ensemble">
-      <p>Grad-CAM shows which regions of a frame pushed the wind estimate up. On strong storms, both the ensemble and the original single model look at the cold central overcast, far more than chance would explain, and most clearly at the intensities where they are least accurate.</p>
+      <p>Grad-CAM shows which regions of a frame pushed the wind estimate up. On strong storms, both the ensemble and the original single model look at the cold central overcast, far more than chance would explain, as the numbers below show.</p>
       <fieldset class="switch">
         <legend>Which model&rsquo;s attention to show</legend>
         <label><input type="radio" name="look" id="look-ensemble" checked>Ensemble</label>
@@ -263,8 +263,8 @@
             <tr class="open"><td>Atlantic</td><td class="track"><span aria-hidden="true" style="--m:64.9%"><i style="--a:42.7%;--b:85.3%"></i><u></u></span></td><td><b>&minus;0.58</b><br>&minus;1.58 to +0.34</td></tr>
         </tbody>
       </table>
-      <p class="caption">Mean absolute error of the 24-hour wind change; left of the line, similar storms were better. The first two are the planned tests, and both passed: a test passes only if its whole interval is below zero. Similar storms won in all seven held-out seasons. <strong>The test result is driven by the East Pacific.</strong> In the Atlantic alone the interval crosses zero.</p>
-      <p style="margin-top:24px">The rules for every test were written down before it ran, and the 2024&ndash;2025 test was run once, at the end. Six of its 43 storms, Beryl and Milton among them, had already appeared in v1&rsquo;s training or development; no v2 network was trained on them.</p>
+      <p class="caption">Mean absolute error of the 24-hour wind change; left of the line, similar storms were better. The first two rows were planned comparisons, and both passed: the whole interval, from resampling whole storms, has to be below zero. Other planned comparisons failed and are listed below. Similar storms won in all seven held-out seasons. <strong>The test result is driven by the East Pacific.</strong> In the Atlantic alone the interval crosses zero.</p>
+      <p style="margin-top:24px">The rules for every test were written down before it ran, and the 2024&ndash;2025 test was run once, at the end. Eleven of its 43 storms were not new to me: six, Beryl and Milton among them, went into v1&rsquo;s training or development, and five more into a later v1 experiment. No v2 network was trained on any of them.</p>
       <p><a href="https://github.com/jazrs1/tc-analogs-public">Code, rules and results on GitHub</a><br><a href="https://github.com/jazrs1/tc-analogs-public/blob/main/report/tc_analogs_report.pdf">Technical report (PDF, not peer-reviewed)</a></p>
 
       <h3>It doesn&rsquo;t beat models that know the environment</h3>

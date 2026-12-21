@@ -15,6 +15,7 @@ const signed = (v) => (v < 0 ? "\u2212" : "+") + Math.abs(v).toFixed(0);
 
 function storm(frames) {
   const view = $("view"), chart = $("chart"), range = $("scrub"), play = $("play");
+  const NOTE = $("note").textContent;
   const canvas = view.querySelector("canvas"), ctx = canvas.getContext("2d");
   const last = frames.length - 1;
   frames.forEach((f) => { f.date = new Date(f.time); f.ms = +f.date; });
@@ -24,25 +25,28 @@ function storm(frames) {
   let at = peak, shown = peak, playing = false, target = last, tick = 0, before = 0;
 
   // --- frames: sheets load in order, so the start of the storm is ready first -------------------------------------
-  const sheets = [];
-  let loading = null;
-  function load() {
-    loading ??= (async () => {
-      for (let s = 0; s * PER_SHEET <= last; s++) {
-        const img = new Image();
-        img.src = "frames/ian-" + s + ".webp";
+  const sheets = [], failed = new Set();
+  const sheetOf = (i) => Math.floor(i / PER_SHEET);
+  const ready = (i) => Boolean(sheets[sheetOf(i)]);
+  let loading = false;
+  async function load(again) { // again: a click or Play, which may retry sheets that failed
+    if (loading) return;
+    if (again) failed.clear();
+    loading = true;
+    for (let s = 0; s * PER_SHEET <= last; s++) {
+      if (sheets[s] || failed.has(s)) continue;
+      const img = new Image();
+      img.src = "frames/ian-" + s + ".webp";
+      try {
         await img.decode();
         sheets[s] = img;
-        draw();
+      } catch {
+        failed.add(s);
       }
-    })().catch(() => {
-      stop();
-      loading = null;
-      $("note").textContent = "The satellite frames didn\u2019t load. Press play to try again.";
-    });
-    return loading;
+      draw();
+    }
+    loading = false;
   }
-  const ready = (i) => Boolean(sheets[Math.floor(i / PER_SHEET)]);
 
   function paint(i, alpha) {
     const n = i % PER_SHEET;
@@ -114,7 +118,12 @@ function storm(frames) {
   function draw() {
     const i = Math.floor(shown), near = Math.round(shown), f = frames[near];
     const loaded = ready(i) && ready(Math.min(i + 1, last));
-    view.classList.toggle("wait", !loaded && near !== peak); // the numbers never sit beside another hour's picture
+    // The numbers never sit beside another hour's picture: away from the peak, the still in the HTML is hidden.
+    view.classList.toggle("away", near !== peak);
+    const missing = !loaded && (failed.has(sheetOf(i)) || failed.has(sheetOf(Math.min(i + 1, last))));
+    view.querySelector("p").textContent = missing ? "This hour didn\u2019t load" : "Loading this hour";
+    const note = missing ? "Some satellite frames didn\u2019t load. Press play or the chart to try again." : NOTE;
+    if ($("note").textContent !== note) $("note").textContent = note;
     if (!loaded) view.classList.remove("live"); // at the peak, that uncovers the still in the HTML
     else {
       if (calm.matches) paint(near, 1);
@@ -135,6 +144,7 @@ function storm(frames) {
     $("truth").textContent = f.truth.toFixed(0);
     $("pred").textContent = f.pred.toFixed(0);
     $("diff").textContent = signed(Math.round(f.pred) - Math.round(f.truth));
+    $("kind").textContent = f.is_interpolated ? "interpolated" : "six-hourly fix";
     $("when").textContent = `${day(f.date)}, ${two(f.date.getUTCHours())}:${two(f.date.getUTCMinutes())} UTC`;
     view.setAttribute("aria-label", `Infrared frame of Hurricane Ian, ${day(f.date)} 2022, best track ${f.truth.toFixed(0)} knots.`);
   }
@@ -157,13 +167,13 @@ function storm(frames) {
     const dt = Math.min(0.1, (now - before) / 1000);
     before = now;
     const next = Math.min(at + dt * FRAMES_PER_SECOND, target);
-    if (ready(Math.min(Math.ceil(next), last))) go(next); // a sheet still on its way holds the playhead, not the page
+    const ahead = Math.min(Math.ceil(next), last);
+    if (ready(ahead) || failed.has(sheetOf(ahead))) go(next); // a sheet on its way holds the playhead; a lost one doesn't
     if (at >= target) { go(target); stop(); return; }
     tick = requestAnimationFrame(frame);
   }
   function start(to) {
-    $("note").textContent = NOTE;
-    load();
+    load(touched);
     if (at >= last - 0.5) go(0);
     target = to;
     playing = true;
@@ -178,15 +188,17 @@ function storm(frames) {
     go(Math.round(at)); // rest on a real frame, never on a blend
     label();
   }
-  const NOTE = $("note").textContent;
-
   // --- controls -------------------------------------------------------------------------------------------------------------
   let touched = false;
-  const byHand = () => { touched = true; stop(); load(); };
+  const byHand = () => { touched = true; stop(); load(true); };
   play.addEventListener("click", () => { touched = true; if (playing) stop(); else start(last); });
 
   range.max = last;
-  range.addEventListener("input", () => { byHand(); go(Number(range.value)); });
+  range.addEventListener("input", () => {
+    const to = Number(range.value); // read first: stopping rests the slider on the current frame
+    byHand();
+    go(to);
+  });
 
   function under(e) { // the frame nearest the pointer in time
     const box = chart.getBoundingClientRect();
@@ -195,20 +207,27 @@ function storm(frames) {
     while (i < last && Math.abs(frames[i + 1].ms - ms) <= Math.abs(frames[i].ms - ms)) i++;
     return i;
   }
-  let dragging = false;
-  chart.addEventListener("pointerdown", (e) => {
-    if (e.button) return;
+  // A finger that lands on the chart may only be scrolling the page, so touch waits for a sideways move or a tap.
+  // On a vertical move the browser takes over (touch-action: pan-y) and sends pointercancel.
+  let dragging = false, touch = null;
+  const grab = (e) => {
     byHand();
     dragging = true;
     chart.setPointerCapture(e.pointerId);
     go(under(e));
+  };
+  chart.addEventListener("pointerdown", (e) => {
+    if (e.button) return;
+    if (e.pointerType === "touch") touch = { x: e.clientX, y: e.clientY };
+    else grab(e);
   });
   chart.addEventListener("pointermove", (e) => {
     if (dragging) go(under(e));
+    else if (touch) { if (Math.abs(e.clientX - touch.x) > Math.max(6, Math.abs(e.clientY - touch.y))) grab(e); }
     else if (e.pointerType === "mouse" && !playing) { load(); shown = under(e); draw(); } // preview; leaving restores
   });
-  const release = () => { dragging = false; };
-  chart.addEventListener("pointerup", release);
+  const release = () => { dragging = false; touch = null; };
+  chart.addEventListener("pointerup", (e) => { if (touch && !dragging) grab(e); release(); });
   chart.addEventListener("pointercancel", release);
   chart.addEventListener("pointerleave", () => { if (!dragging && !playing) { shown = at; draw(); } });
 

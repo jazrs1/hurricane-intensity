@@ -136,8 +136,9 @@ p a { color: var(--ink); }
 .view canvas { opacity: 0; transition: opacity .4s; }
 .view.live canvas { opacity: 1; }
 .view p { position: absolute; inset: auto 0 14px; margin: auto; text-align: center; color: #B6B2A5; opacity: 0; transition: opacity .3s .25s; }
-.view.wait :is(img, canvas) { opacity: 0; transition: none; }
-.view.wait p { opacity: 1; }
+.view.away img { visibility: hidden; }
+.view.away canvas { transition: none; }
+.view.away:not(.live) p { opacity: 1; }
 
 .panel { display: flex; flex-direction: column; min-width: 0; }
 
@@ -150,7 +151,7 @@ p a { color: var(--ink); }
 .key { display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--ink); vertical-align: 4px; margin-right: 7px; }
 .model .key { border-color: var(--model); }
 
-.chart { flex: 1; min-height: 212px; margin-top: 14px; position: relative; touch-action: pan-y; cursor: ew-resize; }
+.chart { flex: 1; min-height: 212px; margin-top: 14px; position: relative; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: ew-resize; }
 .chart svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
 .chart text { font: 400 12px var(--mono); fill: var(--muted); }
 .chart .grid { stroke: var(--hair); }
