@@ -8,6 +8,7 @@ goes_index.py, projection.py, and crop.py all work standalone.
 from __future__ import annotations
 
 import logging
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -18,6 +19,23 @@ from tqdm import tqdm
 from . import config, crop, goes_index, hurdat2
 
 logger = logging.getLogger(__name__)
+
+# Seconds to wait before each retry of an S3 listing or a scan download.
+RETRY_DELAYS_S = (2, 10, 30)
+# match_status of a sample whose scan exists but could not be downloaded or cropped. It is never "missing_scan"
+# (no scan within tolerance), so a network failure can't pass for a real gap in the imagery.
+CROP_FAILED = "crop_failed"
+
+
+def with_retry(fn, *args, **kwargs):
+    """fn(*args, **kwargs), retried after RETRY_DELAYS_S; the last exception propagates."""
+    for delay in RETRY_DELAYS_S:
+        try:
+            return fn(*args, **kwargs)
+        except Exception as e:
+            logger.warning("%s: %s; retrying in %s s", type(e).__name__, e, delay)
+            time.sleep(delay)
+    return fn(*args, **kwargs)
 
 
 def lon_diff(a, b) -> np.ndarray:
@@ -94,12 +112,15 @@ class StormSummary:
     n_matched: int
     n_skipped: int
     offsets_min: list[float]
+    n_failed: int = 0
 
     def print_report(self) -> None:
         print(f"\n=== {self.atcf_id} ({self.storm_name}) ===")
         print(f"  sample times attempted: {self.n_total}")
         print(f"  matched:                {self.n_matched}")
         print(f"  skipped (no scan in tolerance): {self.n_skipped}")
+        if self.n_failed:
+            print(f"  FAILED (scan exists, download or crop failed): {self.n_failed} -- rebuild this storm")
         if self.offsets_min:
             arr = np.array(self.offsets_min)
             print(
@@ -171,7 +192,7 @@ def run_pipeline(
 
     rows: list[dict] = []
     offsets: list[float] = []
-    n_matched = 0
+    n_matched = n_failed = 0
 
     for row in tqdm(grid.itertuples(index=False), total=len(grid), desc=atcf_id):
         sample_time = row.time.to_pydatetime()
@@ -192,23 +213,26 @@ def run_pipeline(
             "bt_shape": "",
         }
 
-        match = goes_index.find_nearest_scan(
-            s3_client, sample_time, tolerance_min=tolerance_min, bucket=bucket
+        match = with_retry(
+            goes_index.find_nearest_scan, s3_client, sample_time, tolerance_min=tolerance_min, bucket=bucket
         )
         if match is None:
             rows.append(record)
             continue
 
         try:
-            result = crop.process_one_scan(
-                s3_client, match.key, row.lat, row.lon, box_km, bucket=bucket
+            result = with_retry(
+                crop.process_one_scan, s3_client, match.key, row.lat, row.lon, box_km, bucket=bucket
             )
         except Exception:
             logger.exception(
-                "Failed to crop scan %s for sample %s -- skipping",
+                "Failed to crop scan %s for sample %s -- recorded as %s",
                 match.key,
                 sample_time.isoformat(),
+                CROP_FAILED,
             )
+            record.update(match_status=CROP_FAILED, source_key=match.key)
+            n_failed += 1
             rows.append(record)
             continue
 
@@ -251,8 +275,9 @@ def run_pipeline(
         storm_name=storm_name,
         n_total=len(grid),
         n_matched=n_matched,
-        n_skipped=len(grid) - n_matched,
+        n_skipped=len(grid) - n_matched - n_failed,
         offsets_min=offsets,
+        n_failed=n_failed,
     )
     summary.print_report()
     print(f"  manifest: {manifest_path}")

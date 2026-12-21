@@ -15,6 +15,10 @@ fails, the error is logged and the run moves on to the next storm; a
 success/failure summary is printed at the end, plus combined matched/
 skipped/offset totals across every storm that has a manifest (newly built
 or, with --skip-existing, already present).
+
+A storm with samples whose scan exists but could not be downloaded or cropped
+is "incomplete": it is listed, the exit code is 1, and --skip-existing
+rebuilds it instead of accepting the gap.
 """
 
 from __future__ import annotations
@@ -90,6 +94,11 @@ def load_ids(atcf_ids: list[str], ids_file: str | None) -> list[str]:
     return deduped
 
 
+def failed_crops(manifest_path: Path) -> int:
+    """Samples whose scan exists but was never cropped (pipeline.CROP_FAILED)."""
+    return int((pd.read_csv(manifest_path)["match_status"] == pipeline.CROP_FAILED).sum())
+
+
 def manifest_stats(manifest_path: Path) -> tuple[int, int, list[float]]:
     """Read a manifest.csv back and return (n_total, n_matched, offsets_min)."""
     manifest = pd.read_csv(manifest_path)
@@ -100,7 +109,7 @@ def manifest_stats(manifest_path: Path) -> tuple[int, int, list[float]]:
 @dataclass
 class BatchResult:
     atcf_id: str
-    status: str  # "built", "skipped-existing", "failed"
+    status: str  # "built", "incomplete", "skipped-existing", "failed"
     detail: str = ""
     n_total: int = 0
     n_matched: int = 0
@@ -108,7 +117,7 @@ class BatchResult:
 
 
 def print_combined_totals(results: list[BatchResult]) -> None:
-    with_data = [r for r in results if r.status in ("built", "skipped-existing")]
+    with_data = [r for r in results if r.status in ("built", "incomplete", "skipped-existing")]
     n_total = sum(r.n_total for r in with_data)
     n_matched = sum(r.n_matched for r in with_data)
     all_offsets = [o for r in with_data for o in (r.offsets_min or [])]
@@ -148,7 +157,7 @@ def main() -> None:
         existing_manifest = out_root / atcf_id / "manifest.csv"
         if args.skip_existing and existing_manifest.exists():
             n_total, n_matched, offsets = manifest_stats(existing_manifest)
-            if n_total > 0:
+            if n_total > 0 and not failed_crops(existing_manifest):
                 print(f"\n=== {atcf_id}: skipping (existing manifest found) ===")
                 print(f"  manifest: {existing_manifest}")
                 results.append(
@@ -179,9 +188,11 @@ def main() -> None:
             continue
 
         n_total, n_matched, offsets = manifest_stats(manifest_path)
+        n_failed = failed_crops(manifest_path)
         results.append(
             BatchResult(
-                atcf_id, "built", n_total=n_total, n_matched=n_matched, offsets_min=offsets
+                atcf_id, "incomplete" if n_failed else "built",
+                detail=f"{n_failed} scans could not be downloaded or cropped" if n_failed else "", n_total=n_total, n_matched=n_matched, offsets_min=offsets
             )
         )
 
@@ -190,14 +201,16 @@ def main() -> None:
         if r.status == "failed":
             print(f"  {r.atcf_id}: FAILED -- {r.detail}")
         else:
-            print(f"  {r.atcf_id}: {r.status} ({r.n_matched}/{r.n_total} matched)")
+            print(f"  {r.atcf_id}: {r.status} ({r.n_matched}/{r.n_total} matched)" + (f" -- {r.detail}" if r.detail else ""))
 
-    succeeded = [r.atcf_id for r in results if r.status != "failed"]
-    failed = [r.atcf_id for r in results if r.status == "failed"]
+    succeeded = [r.atcf_id for r in results if r.status not in ("failed", "incomplete")]
+    failed = [r.atcf_id for r in results if r.status in ("failed", "incomplete")]
     print(f"\n  succeeded: {len(succeeded)} -- {', '.join(succeeded) if succeeded else 'none'}")
     print(f"  failed:    {len(failed)} -- {', '.join(failed) if failed else 'none'}")
 
     print_combined_totals(results)
+    if failed:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
