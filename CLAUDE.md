@@ -38,6 +38,9 @@ The follow-up research, tc-analogs-public, imports this package at commit
 
 - Paper background, Newsreader for reading, IBM Plex Mono for numbers. Ink is the truth, rust (`--model`) is the
   model, everywhere. No other accent.
+- The page is two projects, told apart everywhere: Part 1 (wind now, this repo) and Part 2 (24-hour change, `#v2`,
+  tc-analogs-public). Each has one headline number, 9.78 and 13.47, and they are never compared. Don't write "v1" or
+  "v2" on the page, and use plain words: image, NOAA's record, average error, ten networks.
 - Minimal on the surface: a section states its finding, and `<details>` holds the evidence. A limitation that changes
   how a result reads stays on the surface.
 - Every chart prints its numbers beside the marks. Motion shows data (the storm playing, bars growing once), respects

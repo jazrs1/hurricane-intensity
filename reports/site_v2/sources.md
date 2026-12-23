@@ -130,3 +130,7 @@ The page was rebuilt around the storm player. Every number carried over keeps it
 | "Eleven of its 43 storms were not new" | six in v1: AL022024, AL122024 (`storms_holdout_h9.txt`); AL042024, AL092024, AL142024, AL182024 (`storms_train_expanded.txt`). Five in the N5 experiment: AL052024, AL062024, AL102024, AL132024, AL162024 (`storms_train_n5_atlantic.txt`) | those lists against tc-analogs-public `configs/analog_splits.json` "test"; AL012024 is also in both but has no usable test window |
 
 `scripts/build_ian_atlas.py` packs the frame PNGs into `site/frames/ian-N.webp` (lossy, about 1.8 of 255 gray levels mean error); the Michael frames are still the exact network input.
+
+## Part 1 and Part 2, 23 December 2026
+
+The page was reworded and reordered as two parts. No number changed. "Best track" became "NOAA record", "frames" became "images", "original model" became "first network" and "ensemble" became "ten networks". The forest plot now shows how much better the similar storms were, so its signs are flipped: 1.74 [1.29, 2.21], 1.50 [0.78, 2.29], East Pacific 2.09 [1.16, 3.15], Atlantic 0.58 [-0.34, 1.58]. The 7.79 kt side test moved into "What didn't work". New text: "the last six hours of images" is the two history frames at 3 h steps in tc-analogs-public's `final_config.yaml`.

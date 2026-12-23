@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site"
 HTML = (SITE / "index.html").read_text(encoding="utf-8").replace("&minus;", "-")
 FINAL = ROOT / "results" / "final_2025"
-BANDS = {"Depression": (0, 34), "Storm": (34, 64), "Category 1": (64, 83), "Category 2": (83, 96),
+BANDS = {"Depression": (0, 34), "Tropical storm": (34, 64), "Category 1": (64, 83), "Category 2": (83, 96),
          "Category 3": (96, 113), "Category 4": (113, 137), "Category 5": (137, 999)}
 # findings.md rounded three published cells twice (10.9746 -> 10.975 -> 10.98), so they sit 0.0054 from the value.
 TOLERANCE = 0.006

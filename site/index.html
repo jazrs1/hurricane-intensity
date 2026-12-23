@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hurricane wind from a single satellite frame, by John Azer</title>
-<meta name="description" content="Ten convolutional networks, averaged, estimate a hurricane's maximum sustained wind from a single infrared satellite frame. 9.78 kt mean absolute error on the untouched 2025 Atlantic storms, against 12.13 kt for the original single model.">
+<title>How strong is this hurricane, now and tomorrow? By John Azer</title>
+<meta name="description" content="Two projects on reading hurricanes from satellite images. Part 1 estimates a storm's wind right now, with an average error of 9.78 knots on 2025 storms it had never seen. Part 2 asks how the wind will change by tomorrow.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://hurricane.johnazer.com/">
-<meta property="og:title" content="Hurricane wind from a single satellite frame">
-<meta property="og:description" content="Ten neural networks, averaged, tested once on the 2025 Atlantic season: 9.78 kt mean absolute error.">
+<meta property="og:title" content="How strong is this hurricane, now and tomorrow?">
+<meta property="og:description" content="Reading hurricane wind from satellite images: off by about 10 knots on storms the model had never seen.">
 <meta property="og:image" content="https://hurricane.johnazer.com/figures/share.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Infrared frame of Hurricane Ian at its peak: best track 140 knots, model 118.">
+<meta property="og:image:alt" content="Satellite image of Hurricane Ian at its peak: NOAA recorded 140 knots, the model read 118.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#EDEDE7">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -28,63 +28,81 @@
 <div class="bar" id="top">
   <nav aria-label="Sections">
     <a href="#top">John Azer</a>
+    <a class="to-part" href="#part1">Part 1: Now</a>
     <a href="#results">Results</a>
-    <a href="#method">Method</a>
-    <a href="#learned">What I learned</a>
-    <a href="#gradcam">Attention</a>
-    <a href="#v2">v2</a>
+    <a href="#method">How it works</a>
+    <a href="#gradcam">What it looks at</a>
+    <a href="#learned">Lessons</a>
+    <a class="to-part" href="#v2">Part 2: Tomorrow</a>
+    <a href="#v2-failed">What didn&rsquo;t work</a>
   </nav>
 </div>
 
 <main class="page">
 
-  <section class="opening" id="ian-scrubber">
+  <section class="opening">
+    <h1>How strong is this hurricane, now and tomorrow?</h1>
+    <div class="parts">
+      <a href="#part1">
+        <span class="label">Part 1</span>
+        <strong>Reading its wind right now, from one satellite image</strong>
+        <dl><dd>9.78 kt</dd><dt>average error, on storms it had never seen</dt></dl>
+      </a>
+      <a href="#v2">
+        <span class="label">Part 2</span>
+        <strong>Predicting how much the wind will change in 24 hours</strong>
+        <dl><dd>13.47 kt</dd><dt>average error, by looking up similar past storms</dt></dl>
+      </a>
+    </div>
+    <p class="caption">These are two different questions, so the two numbers can&rsquo;t be compared. A knot (kt) is 1.15 miles per hour.</p>
+  </section>
+
+  <section class="part" id="part1">
     <div class="intro">
-      <h1>Estimating a hurricane&rsquo;s wind from a single satellite frame</h1>
-      <p>Ten convolutional networks, averaged. They were trained on 2,081 infrared crops from 19 Atlantic storms of 2018 to 2024, labeled against the NOAA best track, and tested once on the 2025 season. A <a href="#v2">second version</a> asks how the wind will change in the next day.</p>
+      <div><p class="label">Part 1</p><h2>How strong is it right now?</h2></div>
+      <p>Give the model one infrared satellite image and it estimates the storm&rsquo;s wind. Here it is on every hour of Hurricane Ian, a storm it never trained on.</p>
     </div>
 
-    <div class="player" role="group" aria-label="Hurricane Ian, hour by hour">
-      <div class="view" id="view" role="img" aria-label="Infrared frame of Hurricane Ian, 28 Sep 2022, best track 140 knots.">
+    <div class="player" id="ian-scrubber" role="group" aria-label="Hurricane Ian, hour by hour">
+      <div class="view" id="view" role="img" aria-label="Satellite image of Hurricane Ian, 28 Sep 2022, NOAA record 140 knots.">
         <img src="frames/ian/139.png" alt="" width="224" height="224">
         <canvas width="448" height="448"></canvas>
         <p class="label">Loading this hour</p>
       </div>
       <div class="panel">
         <dl class="read">
-          <div><dt class="label"><i class="key"></i>Best track</dt><dd><span id="truth">140</span><small>kt</small></dd></div>
+          <div><dt class="label"><i class="key"></i>NOAA record</dt><dd><span id="truth">140</span><small>kt</small></dd></div>
           <div class="model"><dt class="label"><i class="key"></i>Model</dt><dd><span id="pred">118</span><small>kt</small></dd></div>
-          <div><dt class="label">Difference</dt><dd><span id="diff">&minus;22</span><small>kt</small></dd></div>
-          <div class="when"><dt class="label">Ian 2022, <span id="kind">six-hourly fix</span></dt><dd id="when">28 Sep, 12:00 UTC</dd></div>
+          <div><dt class="label">Model is off by</dt><dd><span id="diff">&minus;22</span><small>kt</small></dd></div>
+          <div class="when"><dt class="label">Ian 2022, <span id="kind">recorded</span></dt><dd id="when">28 Sep, 12:00 UTC</dd></div>
         </dl>
         <div class="chart" id="chart" hidden>
           <input type="range" id="scrub" min="0" max="196" step="1" value="139" aria-label="Hour of Hurricane Ian">
         </div>
         <div class="controls">
           <button type="button" class="play" id="play" hidden><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 0L11 6L11 6L1 12ZM1 0L1 0L1 0L1 0Z"/></svg><span>Play</span></button>
-          <p class="label" id="note" role="status">Drag the chart to move through the storm. Dots are six-hourly fixes; between them the best track is interpolated.</p>
+          <p class="label" id="note" role="status">Drag the chart to move through the storm. NOAA records the wind about every six hours (the dots); the line fills in between.</p>
         </div>
       </div>
-      <p class="caption">Every hour of Hurricane Ian, from a depression near the Windward Islands on 22 September to landfall in South Carolina on the 30th. Ian is one of nine storms held out during development, so each reading is the ensemble&rsquo;s estimate for a storm it never trained on. Before the peak it stays within about seven knots on average. At the 140-knot peak it reads 118, its highest reading anywhere is 126, and after the peak it runs about eleven knots low. Its line is the busier one because it answers every frame on its own, while the best track can only bend at a fix.</p>
+      <p class="caption">Until the peak, the model stays within about seven knots on average. At the peak it reads 118 when NOAA recorded 140, and afterward it runs about eleven knots low. Its line is jagged because it judges every image on its own, with no memory of the hour before.</p>
     </div>
-
-    <dl class="metrics">
-      <div><dt>average error on the 2025 storms, ten networks averaged</dt><dd>9.78 kt</dd></div>
-      <div><dt>average error on the same frames, the original single model</dt><dd>12.13 kt</dd></div>
-      <div><dt>average miss at category 5: it guesses low</dt><dd>&minus;15.7 kt</dd></div>
-    </dl>
   </section>
 
   <section class="sec" id="results">
-    <h2>Results</h2>
+    <h3>Results</h3>
     <div>
-      <p class="lead">The ensemble was frozen, then run once on the six Atlantic storms of 2025: Dexter, Erin, Gabrielle, Humberto, Imelda and Melissa. Nothing in the work had touched them. That is 1,045 frames, all from GOES-19, a newer satellite than any training frame. Mean absolute error is 9.78 knots; the original single model scores 12.13 on the same frames.</p>
+      <p class="lead">The model is ten networks that each make an estimate, averaged. I locked it, then tested it once on six Atlantic storms from 2025 that nothing in the work had touched: 1,045 images. On average it is off by about 10 knots.</p>
+      <dl class="metrics">
+        <div><dt>the ten networks, averaged</dt><dd>9.78 kt</dd></div>
+        <div><dt>my first single network, on the same images</dt><dd>12.13 kt</dd></div>
+      </dl>
 
+      <h4>It is least accurate on category 3 and 5 storms</h4>
       <table class="bias grow">
-        <thead><tr><th scope="col">2025 test</th><th scope="col">Frames</th><th scope="col">Original</th><th scope="col">Ensemble</th><th scope="col">Bias</th><th scope="col" class="track"><span class="ends"><span>guessed low</span><span>high</span></span></th></tr></thead>
+        <thead><tr><th scope="col">Storm strength</th><th scope="col">Images</th><th scope="col">First network</th><th scope="col">Ten networks</th><th scope="col">Leans</th><th scope="col" class="track"><span class="ends"><span>too low</span><span>too high</span></span></th></tr></thead>
         <tbody>
             <tr class="high"><td>Depression</td><td>22</td><td>8.28</td><td>7.59</td><td>+7.59</td><td class="track"><span aria-hidden="true"><i style="--a:68.0%;--b:98.4%"></i></span></td></tr>
-            <tr class="high"><td>Storm</td><td>456</td><td>10.84</td><td>8.58</td><td>+3.62</td><td class="track"><span aria-hidden="true"><i style="--a:68.0%;--b:82.5%"></i></span></td></tr>
+            <tr class="high"><td>Tropical storm</td><td>456</td><td>10.84</td><td>8.58</td><td>+3.62</td><td class="track"><span aria-hidden="true"><i style="--a:68.0%;--b:82.5%"></i></span></td></tr>
             <tr><td>Category 1</td><td>166</td><td>10.01</td><td>9.42</td><td>&minus;6.29</td><td class="track"><span aria-hidden="true"><i style="--a:42.8%;--b:68.0%"></i></span></td></tr>
             <tr><td>Category 2</td><td>129</td><td>13.28</td><td>8.78</td><td>&minus;6.42</td><td class="track"><span aria-hidden="true"><i style="--a:42.3%;--b:68.0%"></i></span></td></tr>
             <tr><td>Category 3</td><td>84</td><td>17.84</td><td><b>15.29</b></td><td>&minus;7.90</td><td class="track"><span aria-hidden="true"><i style="--a:36.4%;--b:68.0%"></i></span></td></tr>
@@ -92,22 +110,18 @@
             <tr><td>Category 5</td><td>51</td><td>18.43</td><td><b>15.81</b></td><td>&minus;15.75</td><td class="track"><span aria-hidden="true"><i style="--a:5.0%;--b:68.0%"></i></span></td></tr>
         </tbody>
       </table>
-      <p class="caption">Mean absolute error in knots by Saffir&ndash;Simpson category of the best-track wind. Bias is the ensemble&rsquo;s mean signed error: negative means it guessed low. The ensemble is better or equal in every category.</p>
+      <p class="caption">The &ldquo;network&rdquo; columns are average errors in knots. &ldquo;Leans&rdquo; is which way the ten networks miss: &minus;15.75 means they read category 5 storms about 16 knots too low. They beat the first network at every strength.</p>
 
-      <h3>Where it fails</h3>
-      <p>It underestimates the strongest storms: category 4 by about 6 knots and category 5 by about 16 on 2025, and category 5 by 19 on the development storms. Averaging ten networks cannot fix that, because a shared bias survives the average. Melissa peaked at 165 knots, above anything in training (160), and her eight frames above 160 knots got 133 to 143. That looks like a ceiling, though it can&rsquo;t be separated from the general category 5 shortfall.</p>
-      <p>At the other end it reads weak systems high, by about eight knots for depressions and four for tropical storms. Category 3 is the worst band below category 5, at 15.3 knots.</p>
+      <h4>Where it fails</h4>
+      <p>It reads the strongest storms too low. Averaging ten networks can&rsquo;t fix that, because all ten miss in the same direction. Melissa peaked at 165 knots, stronger than anything the model had trained on (160), and in her eight images above 160 knots it read only 133 to 143.</p>
+      <p>It also reads weak storms too high, by about eight knots for depressions and four for tropical storms.</p>
 
       <div class="more">
           <details>
-            <summary>A new satellite, or new storms? The test can&rsquo;t say</summary>
-            <div><p>Error on 2025 is 1.2 knots higher than on the development storms. Every 2025 frame comes from GOES-19 and every training frame from older storms on GOES-16, so the test can&rsquo;t say how much of that is the instrument and how much is the storms.</p></div>
-          </details>
-          <details>
-            <summary>By storm, error runs from 6.1 to 11.7 knots, so six storms are a small sample</summary>
+            <summary>Six storms is a small test: error runs from 6.1 to 11.7 knots depending on the storm</summary>
             <div>
             <table>
-              <thead><tr><th scope="col">Storm</th><th scope="col">Frames</th><th scope="col">Original</th><th scope="col">Ensemble</th></tr></thead>
+              <thead><tr><th scope="col">Storm</th><th scope="col">Images</th><th scope="col">First network</th><th scope="col">Ten networks</th></tr></thead>
               <tbody>
               <tr><td>Dexter</td><td>73</td><td>8.29</td><td>6.13</td></tr>
               <tr><td>Erin</td><td>277</td><td>13.66</td><td>9.88</td></tr>
@@ -117,17 +131,21 @@
               <tr><td>Melissa</td><td>244</td><td>12.61</td><td>10.98</td></tr>
               </tbody>
             </table>
-            <p class="caption">Mean absolute error in knots on the same 2025 test. The spread between storms is larger than the 1.2-knot change from the development storms.</p>
+            <p class="caption">Average error in knots, 2025 test.</p>
             </div>
           </details>
           <details>
-            <summary>Every frame from the nine development storms, predicted against best track</summary>
+            <summary>Part of the error may come from a new satellite</summary>
+            <div><p>The error on 2025 is 1.2 knots higher than on the nine storms I used during development. Every 2025 image comes from a newer satellite, GOES-19, and every training image from GOES-16. This test can&rsquo;t say how much of the difference is the satellite and how much is the storms.</p></div>
+          </details>
+          <details>
+            <summary>See every estimate for the nine development storms</summary>
             <div>
         <picture>
         <source media="(max-width: 620px)" srcset="figures/heldout_scatter_narrow.png" width="633" height="601">
-        <img class="scatter" loading="lazy" src="figures/heldout_scatter.png" alt="Scatter plot of the ensemble's predicted against best-track wind speed for 1,752 frames from nine storms held out during development, clustered around the one-to-one line and falling below it at the highest winds, with the line labeled perfect agreement." width="1246" height="1213">
+        <img class="scatter" loading="lazy" src="figures/heldout_scatter.png" alt="Scatter plot of the ensemble's predicted against NOAA-recorded wind speed for 1,752 images from nine storms held out during development, clustered around the one-to-one line and falling below it at the highest winds, with the line labeled perfect agreement." width="1246" height="1213">
       </picture>
-            <p class="caption">The nine storms held out during development (2020&ndash;2024, GOES-16), not the 2025 test: 1,752 frames, each predicted by the ensemble. The diagonal is perfect agreement; the 315 true best-track fixes are filled and interpolated labels are drawn open. Best-track winds come in five-knot steps, which is why the points stand in columns. The ensemble&rsquo;s error here is 8.57 knots, but these storms helped choose the training setup, so that figure is optimistic; the 2025 number above is the one to quote.</p>
+            <p class="caption">1,752 images from nine storms between 2020 and 2024. The model didn&rsquo;t train on them, but I used them to choose its setup, so their average error, 8.57 knots, is optimistic. The number to quote is 9.78. Points on the diagonal are perfect. Filled points are NOAA&rsquo;s own readings (315), labeled &ldquo;best track&rdquo; on the chart; open ones are filled in between. NOAA records wind in five-knot steps, which is why the points stand in columns.</p>
             </div>
           </details>
       </div>
@@ -135,180 +153,221 @@
   </section>
 
   <section class="sec" id="method">
-    <h2>Method</h2>
+    <h3>How it works</h3>
     <div>
       <div class="frames">
-        <div><img src="figures/michael_35kt.png" alt="Infrared satellite frame of a disorganized tropical storm, scattered dark convective cells with no clear center." loading="lazy" width="224" height="224"><p class="label">7 Oct, 35 kt</p></div>
-        <div><img src="figures/michael_112kt.png" alt="Infrared satellite frame of a strengthening hurricane, banding wrapped around a small forming eye." loading="lazy" width="224" height="224"><p class="label">10 Oct, 112 kt</p></div>
-        <div><img src="figures/michael_140kt.png" alt="Infrared satellite frame of a symmetric hurricane at landfall, with a small round eye inside a compact eyewall." loading="lazy" width="224" height="224"><p class="label">10 Oct, 140 kt</p></div>
+        <div><img src="figures/michael_35kt.png" alt="Infrared satellite image of a disorganized tropical storm, scattered dark convective cells with no clear center." loading="lazy" width="224" height="224"><p class="label">7 Oct, 35 kt</p></div>
+        <div><img src="figures/michael_112kt.png" alt="Infrared satellite image of a strengthening hurricane, banding wrapped around a small forming eye." loading="lazy" width="224" height="224"><p class="label">10 Oct, 112 kt</p></div>
+        <div><img src="figures/michael_140kt.png" alt="Infrared satellite image of a symmetric hurricane at landfall, with a small round eye inside a compact eyewall." loading="lazy" width="224" height="224"><p class="label">10 Oct, 140 kt</p></div>
       </div>
-      <p class="caption">Hurricane Michael over roughly three days in October 2018, from a disorganized tropical storm to a category 5 at landfall. Every frame is centered on the best-track position and shown exactly as the network receives it, at 224 by 224 pixels. The middle label is interpolated between six-hourly fixes; the outer two are true fixes.</p>
+      <p class="caption">What the model sees: Hurricane Michael over three days in October 2018, from a loose tropical storm to a category 5 at landfall. Colder, higher clouds are darker. The middle wind speed is filled in between two NOAA readings.</p>
       <ol class="method">
-          <li><h3>Prepare storm records</h3>Parse the NOAA HURDAT2 best track, drop entries the record marks extratropical, and interpolate the six-hourly fixes to hourly samples (3-hourly for ten of the 19 training storms).</li>
-          <li><h3>Match satellite scans</h3>Match each position to the nearest GOES-16 ABI band 13 scan (GOES-19 for the 2025 test), accepting a time offset of up to ten minutes and logging it.</li>
-          <li><h3>Crop storm imagery</h3>Cut a 600 kilometer box around the storm center, working in the satellite's own fixed-grid projection so the box stays square on the ground. Frames with missing data are dropped.</li>
-          <li><h3>Normalize and regress</h3>Clamp brightness temperature to 180&ndash;320 K, resize to 224 by 224, and regress wind speed directly with a ResNet-18.</li>
-          <li><h3>Split by storm</h3>Split the data by storm rather than by frame. Hourly frames of the same storm are near-duplicates, so a random split would leak the answer.</li>
-          <li><h3>Train ten, average them</h3>Train the same network ten times on the 19 training storms (L1 loss, 25 epochs) with different random seeds, keep each run's checkpoint with the lowest validation error, and average the ten predictions with equal weight. The ten are then frozen by hash.</li>
+          <li><h4>Start from NOAA&rsquo;s record</h4>For each storm, NOAA&rsquo;s best-track record (HURDAT2) gives the position and wind every six hours. I fill in the hours between, and drop the stages after a storm stops being tropical.</li>
+          <li><h4>Find the matching image</h4>For each hour, take the nearest infrared image from the GOES weather satellite, no more than ten minutes away.</li>
+          <li><h4>Cut out the storm</h4>Crop a 600-kilometer box centered on the storm. Images with missing data are dropped.</li>
+          <li><h4>Train a network</h4>An image-recognition network learns to turn each picture into a wind speed, from 2,081 images of 19 Atlantic storms.</li>
+          <li><h4>Keep whole storms apart</h4>Two images an hour apart look almost the same. So a storm is used either for training or for testing, never both.</li>
+          <li><h4>Average ten of them</h4>Train the same network ten times from different random starts, average the ten answers, and lock the result before testing.</li>
       </ol>
-    </div>
-  </section>
-
-  <section class="sec" id="learned">
-    <h2>What I learned</h2>
-    <div>
-      <div class="more" style="margin-top:-15px;border-top:0">
+      <div class="more">
           <details>
-            <summary>The first headline was a favorable draw</summary>
-            <div><p>The first version of this page quoted 9.00 knots from one training run of the original model on three held-out storms (the 12.13 above is the same model on the 2025 storms). Retraining that recipe 33 times with different random seeds gave a mean of 10.05 knots on those three storms, with a spread of about 0.6 knots, and only one rerun in 33 did as well. A typical run is about 10 knots, which is why the headline now comes from averaging ten networks.</p></div>
-          </details>
-          <details>
-            <summary>More distinct storms helped most</summary>
-            <div><p>Going from the original 9 training storms to 19 shrank the underestimate on frames above 96 knots from 13.1 to 7.7 knots (5.4 knots) and lowered overall error by 1.6 knots on the nine development storms, across ten seeds each. A follow-up that held the frame count and intensity mix fixed got most of that gain (4.3 and 1.2 knots) from the extra storms alone, so the variety of storms, not the number of frames, did most of the work. The ensemble is ten networks trained on those 19 storms.</p></div>
-          </details>
-          <details>
-            <summary>Adding a few major hurricanes did not fix the high end</summary>
-            <div><p>By contrast, adding two category 5 storms, Beryl and Lee, to the nine original training storms did not reduce the category 4&ndash;5 underestimate on the held-out storms, across ten seeds per setup. Most of the strong-storm frames they added were category 3, so the test was weaker than planned. It is reported as a negative result.</p></div>
+            <summary>Technical details</summary>
+            <div><p>ResNet-18, L1 loss, 25 epochs, ten random seeds, equal weights; each run keeps the checkpoint with the lowest validation error, and the ten are frozen by hash. Input is GOES-16 ABI band 13 (GOES-19 for the 2025 test), cropped in the satellite&rsquo;s fixed-grid projection, clamped to 180&ndash;320 K and resized to 224 by 224. Training storms are from 2018 to 2024. Labels are hourly, or three-hourly for ten of the 19 training storms.</p></div>
           </details>
       </div>
     </div>
   </section>
 
   <section class="sec" id="gradcam">
-    <h2>What the networks look at</h2>
+    <h3>What it looks at</h3>
     <div class="maps" id="gradcam-ensemble">
-      <p>Grad-CAM shows which regions of a frame pushed the wind estimate up. On strong storms, both the ensemble and the original single model look at the cold central overcast, far more than chance would explain, as the numbers below show.</p>
+      <p class="lead">The bright areas are the parts of each image that pushed the wind estimate up. On strong storms, the model looks where a forecaster would: at the cold, dense cloud around the center.</p>
       <fieldset class="switch">
-        <legend>Which model&rsquo;s attention to show</legend>
-        <label><input type="radio" name="look" id="look-ensemble" checked>Ensemble</label>
-        <label><input type="radio" name="look" id="look-single">Original model</label>
+        <legend>Which model&rsquo;s heat maps to show</legend>
+        <label><input type="radio" name="look" id="look-ensemble" checked>Ten networks</label>
+        <label><input type="radio" name="look" id="look-single">First network</label>
       </fieldset>
       <div class="frames frames-4">
             <div>
               <div class="stack">
-                <img src="figures/ensemble_ian_140kt.png" alt="The same Ian frame with the ensemble's Grad-CAM wash, a compact region over the center of the dense overcast." class="ensemble" loading="lazy" width="224" height="224">
-                <img src="figures/ian_140kt.png" alt="Infrared satellite frame of Hurricane Ian near peak intensity, overlaid with a Grad-CAM wash concentrated over the central dense overcast." class="single" loading="lazy" width="224" height="224">
+                <img src="figures/ensemble_ian_140kt.png" alt="The same Ian image with the ten networks' heat map, a compact region over the center of the dense overcast." class="ensemble" loading="lazy" width="224" height="224">
+                <img src="figures/ian_140kt.png" alt="Infrared satellite image of Hurricane Ian near peak intensity, overlaid with a heat map concentrated over the central dense overcast." class="single" loading="lazy" width="224" height="224">
               </div>
               <p class="label">Ian, 28 Sep 2022<br>140 kt</p>
             </div>
             <div>
               <div class="stack">
-                <img src="figures/ensemble_beryl_145kt.png" alt="The same Beryl frame with the ensemble's Grad-CAM wash, a compact region over the center of the dense overcast." class="ensemble" loading="lazy" width="224" height="224">
-                <img src="figures/beryl_145kt.png" alt="Infrared satellite frame of Hurricane Beryl near peak intensity, overlaid with a Grad-CAM wash concentrated over the central dense overcast." class="single" loading="lazy" width="224" height="224">
+                <img src="figures/ensemble_beryl_145kt.png" alt="The same Beryl image with the ten networks' heat map, a compact region over the center of the dense overcast." class="ensemble" loading="lazy" width="224" height="224">
+                <img src="figures/beryl_145kt.png" alt="Infrared satellite image of Hurricane Beryl near peak intensity, overlaid with a heat map concentrated over the central dense overcast." class="single" loading="lazy" width="224" height="224">
               </div>
               <p class="label">Beryl, 2 Jul 2024<br>145 kt</p>
             </div>
             <div>
               <div class="stack">
-                <img src="figures/ensemble_lee_145kt.png" alt="The same Lee frame with the ensemble's Grad-CAM wash, a compact region over the center of the dense overcast." class="ensemble" loading="lazy" width="224" height="224">
-                <img src="figures/lee_145kt.png" alt="Infrared satellite frame of Hurricane Lee near peak intensity, overlaid with a Grad-CAM wash concentrated over the central dense overcast." class="single" loading="lazy" width="224" height="224">
+                <img src="figures/ensemble_lee_145kt.png" alt="The same Lee image with the ten networks' heat map, a compact region over the center of the dense overcast." class="ensemble" loading="lazy" width="224" height="224">
+                <img src="figures/lee_145kt.png" alt="Infrared satellite image of Hurricane Lee near peak intensity, overlaid with a heat map concentrated over the central dense overcast." class="single" loading="lazy" width="224" height="224">
               </div>
               <p class="label">Lee, 8 Sep 2023<br>145 kt</p>
             </div>
             <div>
               <div class="stack">
-                <img src="figures/ensemble_sam_135kt.png" alt="The same Sam frame with the ensemble's Grad-CAM wash, a compact region over the center of the dense overcast." class="ensemble" loading="lazy" width="224" height="224">
-                <img src="figures/sam_135kt.png" alt="Infrared satellite frame of Hurricane Sam near peak intensity, overlaid with a Grad-CAM wash concentrated over the central dense overcast." class="single" loading="lazy" width="224" height="224">
+                <img src="figures/ensemble_sam_135kt.png" alt="The same Sam image with the ten networks' heat map, a compact region over the center of the dense overcast." class="ensemble" loading="lazy" width="224" height="224">
+                <img src="figures/sam_135kt.png" alt="Infrared satellite image of Hurricane Sam near peak intensity, overlaid with a heat map concentrated over the central dense overcast." class="single" loading="lazy" width="224" height="224">
               </div>
               <p class="label">Sam, 26 Sep 2021<br>135 kt</p>
             </div>
       </div>
-      <p class="scale label"><span>0.5</span><i></i><span>1.0</span></p>
-      <p class="caption">Attention is scaled to 1 at the strongest point of each frame, and nothing is drawn below 0.5. Four storms near peak intensity. None of the networks trained on them, but they are development storms, not a test. Attention covers the dense overcast as a filled region, not a ring on the eyewall. The ensemble&rsquo;s is tighter.</p>
+      <p class="scale label"><span>some</span><i></i><span>most influence</span></p>
+      <p class="caption">Four storms near their peaks. The model didn&rsquo;t train on them, but they are among the nine I used during development. It responds to the whole cloud mass, not to a ring around the eye.</p>
 
       <div class="more">
           <details>
-            <summary>The numbers, over 454 frames above 96 knots</summary>
+            <summary>On weak storms there is no reliable pattern</summary>
             <div>
-            <table>
-              <thead><tr><th scope="col">Same 454 frames, four storms</th><th scope="col">Original</th><th scope="col">Ensemble</th></tr></thead>
-              <tbody>
-              <tr><td>Correlation with cold cloud, mean</td><td>+0.57</td><td>+0.51</td></tr>
-              <tr><td>Correlation with cold cloud, median</td><td>+0.61</td><td>+0.53</td></tr>
-              <tr><td>Frames with a negative correlation</td><td>3</td><td>6</td></tr>
-              <tr><td>Share of the median frame above 0.5</td><td>40%</td><td>24%</td></tr>
-              </tbody>
-            </table>
-            <p class="caption">The ensemble&rsquo;s peak also sits closer to the coldest pixel.</p>
+            <div class="weak">
+              <img src="figures/ian_30kt.png" alt="Infrared satellite image of Hurricane Ian at 30 knots, overlaid with a heat map away from the storm's center." loading="lazy" width="224" height="224">
+              <p class="caption">Ian at 30 knots on 22 September 2022, first network. The bright area sits in a corner, away from the storm&rsquo;s best-organized clouds. Other weak images don&rsquo;t show the same pattern: below hurricane strength, these maps are mostly noise.</p>
+            </div>
             </div>
           </details>
           <details>
-            <summary>On weak storms there is no reliable pattern</summary>
-            <div class="weak">
-              <img src="figures/ian_30kt.png" alt="Infrared satellite frame of Hurricane Ian at 30 knots, overlaid with a Grad-CAM wash away from the storm's center." loading="lazy" width="224" height="224">
-              <p class="caption">Ian at 30 knots on 22 September 2022, original model. The attributed region sits in a corner of the frame, away from the storm&rsquo;s most organized convection. That placement isn&rsquo;t consistent across weak frames as a group: below hurricane strength the measurement is noisy, with no reliable direction.</p>
+            <summary>The measurements behind this</summary>
+            <div>
+            <table>
+              <thead><tr><th scope="col">454 images above 96 knots, four storms</th><th scope="col">First network</th><th scope="col">Ten networks</th></tr></thead>
+              <tbody>
+              <tr><td>Match between bright areas and cold cloud, mean correlation</td><td>+0.57</td><td>+0.51</td></tr>
+              <tr><td>The same, median</td><td>+0.61</td><td>+0.53</td></tr>
+              <tr><td>Images where they don&rsquo;t match (negative correlation)</td><td>3</td><td>6</td></tr>
+              <tr><td>Share of a typical image that is highlighted</td><td>40%</td><td>24%</td></tr>
+              </tbody>
+            </table>
+            <p class="caption">The ten networks&rsquo; strongest point also sits closer to the coldest cloud.</p>
             </div>
           </details>
           <details>
             <summary>How the maps are made</summary>
-            <div><p>The network&rsquo;s last convolutional layer is the final place where what it detected still has a location attached, so weighting those feature maps by the gradient of the predicted wind speed shows which regions raised the estimate. That layer is a 7 by 7 grid before it is stretched back over the frame. Each cell covers roughly 85 kilometers of the 600 kilometer crop, so the maps show regions, not fine structure. For the ensemble, each of the ten networks gets its own map, scaled from 0 to 1; the ensemble&rsquo;s map is their average, rescaled the same way.</p></div>
+            <div><p>The method is called Grad-CAM. It weights the network&rsquo;s last layer of image features by how much each one raised the predicted wind. That layer is only 7 by 7 cells, each about 85 kilometers wide, so the maps show regions and not fine detail. Each map is scaled so its strongest point is 1, and nothing below 0.5 is drawn. For the ten networks, the ten maps are averaged and rescaled.</p></div>
           </details>
       </div>
     </div>
   </section>
 
-  <section class="sec" id="v2">
-    <h2>Version 2: will it strengthen?</h2>
+  <section class="sec" id="learned">
+    <h3>Lessons</h3>
     <div>
-      <p class="lead">For v2 I widened the data to 304 Atlantic and East Pacific storms from 2017 to 2025 and asked a research question about the next 24 hours: is it better to find the most similar past storms and average what happened to them (retrieval), or to have the network predict the answer directly?</p>
-      <p>One network, trained to predict how much a storm&rsquo;s wind will change over the next 24 hours, is read out both ways: its own prediction, or the weighted average change of its 50 most similar past cases, at most one per storm. On the 2024&ndash;2025 test storms, the similar storms had the lower error: 13.47 against 14.97 knots.</p>
+      <div class="more flush">
+          <details>
+            <summary>One good score can be luck</summary>
+            <div><p>My first network scored 9.00 knots on three test storms, and the first version of this page led with that number. When I retrained it 33 times from different random starts, the average was 10.05 knots, with a spread of about 0.6, and only one rerun did as well. That is why the model is now ten networks averaged. (The 12.13 above is that first network on the 2025 storms.)</p></div>
+          </details>
+          <details>
+            <summary>More storms helped more than more images</summary>
+            <div><p>Going from 9 training storms to 19 cut the overall error by 1.6 knots on the nine development storms. On images above 96 knots, it cut how far too low the model reads from 13.1 to 7.7 knots. A follow-up kept the number of images and the mix of strengths the same and still got most of the gain (1.2 and 4.3 knots), so the variety of storms did most of the work. Both results are averages over ten random starts.</p></div>
+          </details>
+          <details>
+            <summary>Adding two category 5 storms didn&rsquo;t fix the strongest storms</summary>
+            <div><p>I added Beryl and Lee to the nine original training storms, and the model still read category 4 and 5 storms just as low, across ten random starts. Most of the strong images they added were category 3, so the test was weaker than I planned.</p></div>
+          </details>
+      </div>
+    </div>
+  </section>
 
+  <section class="part" id="v2">
+    <div class="intro">
+      <div><p class="label">Part 2</p><h2>What will it do by tomorrow?</h2></div>
+      <p>This part looks ahead: how much will the wind rise or fall in the next 24 hours? I compared two ways to answer that from satellite images, using 304 Atlantic and East Pacific storms from 2017 to 2025.</p>
+    </div>
+    <div class="ways">
+      <div>
+        <p class="label">Way 1</p>
+        <h3>Ask the network directly</h3>
+        <p>It looks at the last six hours of images and answers with one number.</p>
+        <p class="big">14.97 kt<span class="label">average error</span></p>
+      </div>
+      <div class="best">
+        <p class="label">Way 2</p>
+        <h3>Look up similar storms</h3>
+        <p>The same network finds the 50 past cases that look most alike, each from a different storm. The answer is what happened to them next, on average.</p>
+        <p class="big">13.47 kt<span class="label">average error</span></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="v2-result">
+    <h3>Looking up similar storms won</h3>
+    <div>
+      <p class="lead">It was 1.50 knots better on the 2024&ndash;2025 test storms. It also won in all seven earlier seasons, each tested by a network that had never seen that season.</p>
       <table class="forest grow">
-        <thead><tr><th scope="col">Similar storms minus direct prediction</th><th scope="col" class="track"><span class="ends"><span>&larr; similar storms better</span></span></th><th scope="col">Knots, 95% interval</th></tr></thead>
+        <thead><tr><th scope="col">Looking up, compared with asking directly</th><th scope="col" class="track"><span class="ends"><span>worse</span><span>better &rarr;</span></span></th><th scope="col">Knots better, likely range</th></tr></thead>
         <tbody>
-            <tr><td>Seasons 2017&ndash;2023, each held out in turn</td><td class="track"><span aria-hidden="true" style="--m:39.1%"><i style="--a:28.7%;--b:49.1%"></i><u></u></span></td><td><b>&minus;1.74</b><br>&minus;2.21 to &minus;1.29</td></tr>
-            <tr><td>Test storms, 2024&ndash;2025</td><td class="track"><span aria-hidden="true" style="--m:44.4%"><i style="--a:26.9%;--b:60.4%"></i><u></u></span></td><td><b>&minus;1.50</b><br>&minus;2.29 to &minus;0.78</td></tr>
-            <tr class="group"><td colspan="3">The test storms by ocean. Descriptive, not pre-registered.</td></tr>
-            <tr><td>East Pacific</td><td class="track"><span aria-hidden="true" style="--m:31.3%"><i style="--a:7.8%;--b:52.0%"></i><u></u></span></td><td><b>&minus;2.09</b><br>&minus;3.15 to &minus;1.16</td></tr>
-            <tr class="open"><td>Atlantic</td><td class="track"><span aria-hidden="true" style="--m:64.9%"><i style="--a:42.7%;--b:85.3%"></i><u></u></span></td><td><b>&minus;0.58</b><br>&minus;1.58 to +0.34</td></tr>
+            <tr><td>Seasons 2017&ndash;2023</td><td class="track"><span aria-hidden="true" style="--m:60.9%"><i style="--a:50.9%;--b:71.3%"></i><u></u></span></td><td><b>1.74</b><br>1.29 to 2.21</td></tr>
+            <tr><td>Test storms, 2024&ndash;2025</td><td class="track"><span aria-hidden="true" style="--m:55.6%"><i style="--a:39.6%;--b:73.1%"></i><u></u></span></td><td><b>1.50</b><br>0.78 to 2.29</td></tr>
+            <tr class="group"><td colspan="3">The same test storms, split by ocean (not planned in advance)</td></tr>
+            <tr><td>East Pacific</td><td class="track"><span aria-hidden="true" style="--m:68.7%"><i style="--a:48.0%;--b:92.2%"></i><u></u></span></td><td><b>2.09</b><br>1.16 to 3.15</td></tr>
+            <tr class="open"><td>Atlantic</td><td class="track"><span aria-hidden="true" style="--m:35.1%"><i style="--a:14.7%;--b:57.3%"></i><u></u></span></td><td><b>0.58</b><br>&minus;0.34 to 1.58</td></tr>
         </tbody>
       </table>
-      <p class="caption">Mean absolute error of the 24-hour wind change; left of the line, similar storms were better. The first two rows were planned comparisons, and both passed: the whole interval, from resampling whole storms, has to be below zero. Other planned comparisons failed and are listed below. Similar storms won in all seven held-out seasons. <strong>The test result is driven by the East Pacific.</strong> In the Atlantic alone the interval crosses zero.</p>
-      <p style="margin-top:24px">The rules for every test were written down before it ran, and the 2024&ndash;2025 test was run once, at the end. Eleven of its 43 storms were not new to me: six, Beryl and Milton among them, went into v1&rsquo;s training or development, and five more into a later v1 experiment. No v2 network was trained on any of them.</p>
-      <p><a href="https://github.com/jazrs1/tc-analogs-public">Code, rules and results on GitHub</a><br><a href="https://github.com/jazrs1/tc-analogs-public/blob/main/report/tc_analogs_report.pdf">Technical report (PDF, not peer-reviewed)</a></p>
+      <p class="caption">The square is the result and the line is its 95% range. If a line crosses the vertical mark, the win could be chance. <strong>That is the case in the Atlantic: most of the gain came from the East Pacific.</strong></p>
+      <p class="caption">Eleven of the 43 test storms had already appeared in my Part 1 work, but no network in Part 2 trained on any of them.</p>
+      <div class="more">
+          <details>
+            <summary>How the test was kept fair</summary>
+            <div><p>I wrote down the rules for every test before running it, and ran the 2024&ndash;2025 test once, at the end. Of the eleven storms I had seen before, six, Beryl and Milton among them, helped train or develop Part 1, and five more were in a later Part 1 experiment. No network in Part 2 was trained on any of them. The first two rows were planned tests, and each passed because its whole range is better than zero. Ranges come from resampling whole storms.</p></div>
+          </details>
+      </div>
+      <p class="links"><a href="https://github.com/jazrs1/tc-analogs-public">Code, rules and results on GitHub</a><br><a href="https://github.com/jazrs1/tc-analogs-public/blob/main/report/tc_analogs_report.pdf">Technical report (PDF, not peer-reviewed)</a></p>
+    </div>
+  </section>
 
-      <h3>It doesn&rsquo;t beat models that know the environment</h3>
+  <section class="sec" id="v2-compare">
+    <h3>It doesn&rsquo;t beat real forecasts</h3>
+    <div>
+      <p class="lead">Images alone aren&rsquo;t enough. The National Hurricane Center&rsquo;s official forecasts were far better, and so was a model that also knows the ocean and the winds around the storm.</p>
       <table class="sizes grow">
-        <thead><tr><th scope="col">24-hour error, 2024&ndash;2025 test storms</th><th scope="col" class="track"></th><th scope="col">Knots</th></tr></thead>
+        <thead><tr><th scope="col">24-hour forecast, 2024&ndash;2025 test storms</th><th scope="col" class="track"></th><th scope="col">Average error, kt</th></tr></thead>
         <tbody>
             <tr><td>National Hurricane Center</td><td class="track"><span aria-hidden="true"><i style="--a:0%;--b:41.7%"></i></span></td><td>8.34</td></tr>
-            <tr><td>My model on SHIPS data</td><td class="track"><span aria-hidden="true"><i style="--a:0%;--b:58.6%"></i></span></td><td>11.72</td></tr>
+            <tr><td>My model with ocean and wind data</td><td class="track"><span aria-hidden="true"><i style="--a:0%;--b:58.6%"></i></span></td><td>11.72</td></tr>
             <tr><td>The same, plus similar storms</td><td class="track"><span aria-hidden="true"><i style="--a:0%;--b:59.3%"></i></span></td><td>11.87</td></tr>
-            <tr class="mine"><td>Similar storms alone (PDAL)</td><td class="track"><span aria-hidden="true"><i style="--a:0%;--b:66.5%"></i></span></td><td>13.29</td></tr>
+            <tr class="mine"><td>Similar storms, images only</td><td class="track"><span aria-hidden="true"><i style="--a:0%;--b:66.5%"></i></span></td><td>13.29</td></tr>
             <tr><td>Assume no change</td><td class="track"><span aria-hidden="true"><i style="--a:0%;--b:79.8%"></i></span></td><td>15.97</td></tr>
         </tbody>
       </table>
-      <p class="caption">The satellite-only methods lose to a model I trained on the data behind NOAA&rsquo;s SHIPS scheme: wind shear, ocean heat, satellite statistics and the storm&rsquo;s current best-track wind. It is my own stand-in, not the operational SHIPS forecast. Adding the similar storms, here from the PDAL network described below, did not help. The Hurricane Center&rsquo;s official forecasts were far better than all of them. Their error is over 523 cases, the others over the same 512.</p>
+      <p class="caption">&ldquo;My model with ocean and wind data&rdquo; is one I trained on the data behind NOAA&rsquo;s SHIPS forecast, plus the storm&rsquo;s current recorded wind. It is not the official SHIPS forecast. Similar storms score 13.29 here and 13.47 above because this comparison uses a second version of the network (PDAL, below) and only the 512 cases with complete data. The Hurricane Center&rsquo;s error is over 523 cases.</p>
+    </div>
+  </section>
 
-      <h3>What else didn&rsquo;t work</h3>
-      <div class="more" style="margin-top:0">
+  <section class="sec" id="v2-failed">
+    <h3>What didn&rsquo;t work</h3>
+    <div>
+      <p class="lead">Some of my other planned tests failed, and the method has one clear weak spot.</p>
+      <div class="more">
           <details>
-            <summary>Retrieval misses rapid intensification</summary>
-            <div><p>Averaging 50 past cases pulls extreme forecasts toward the middle. On the 44 test cases that strengthened by 30 knots or more in a day, retrieval was off by 27 to 29 knots, worse than the direct prediction at 23.</p></div>
+            <summary>It misses storms that strengthen very fast</summary>
+            <div><p>Averaging 50 past cases pulls extreme forecasts toward the middle. On the 44 test cases that gained 30 knots or more in a day, looking up similar storms was off by 27 to 29 knots. Asking directly was off by 23.</p></div>
           </details>
           <details>
-            <summary>The second planned test failed</summary>
-            <div><p>Whether retrieval estimates current intensity better than my v1 recipe: on the test storms it did not (8.08 against 7.79 knots), although it had passed narrowly in the season-by-season check.</p></div>
+            <summary>It isn&rsquo;t better at reading the wind right now</summary>
+            <div><p>This was my second planned test, and it failed. On Part 1&rsquo;s question, looking up similar storms was off by 8.08 knots, against 7.79 for the Part 1 recipe retrained on more storms. It had passed narrowly in the season-by-season check. Don&rsquo;t read 7.79 as an improvement on Part 1&rsquo;s 9.78: the test storms, images and training data are all different. (It is the average of three random starts, 7.72, 7.53 and 8.11, on 530 cases from 43 storms.)</p></div>
           </details>
           <details>
-            <summary>The special loss function made little difference</summary>
-            <div><p>Retrieval with a loss designed to make similar storms sit close together (PDAL) showed no resolved difference from an ordinary network&rsquo;s features on the 2023 validation season. On the test storms it had a small advantage (&minus;0.39 knots, 95% interval &minus;0.69 to &minus;0.09), but that comparison is descriptive, not pre-registered.</p></div>
+            <summary>A special training method made little difference</summary>
+            <div><p>I also trained a network with a loss called PDAL, meant to place similar storms close together. On the 2023 season it was no clear improvement on the ordinary network. On the test storms it was 0.39 knots better (95% range 0.09 to 0.69), but that comparison wasn&rsquo;t planned in advance.</p></div>
           </details>
           <details>
-            <summary>Gains on the tuning season didn&rsquo;t last</summary>
-            <div><p>I tuned everything on the 2023 season, and some improvements seen there, such as adding the similar-storm forecasts to the SHIPS-data model, disappeared when each season was held out in turn. That is why each test&rsquo;s rule was written down before it ran.</p></div>
+            <summary>Some early gains disappeared</summary>
+            <div><p>I tuned everything on the 2023 season. Some improvements I saw there, such as adding similar storms to the ocean and wind model, vanished when I tested each season separately.</p></div>
           </details>
       </div>
-
-      <h3>Current intensity, with more storms</h3>
-      <p>My v1 recipe, a single-frame ResNet-18, retrained on the 2017&ndash;2022 storms of the new set, estimates current intensity with an average error of 7.79 knots on the 2024&ndash;2025 test storms: 530 best-track times from 43 storms, averaged over three training seeds (7.72, 7.53 and 8.11). The v1 ensemble above scored 9.78 knots on the six 2025 Atlantic storms. The storms, the test frames and the training data all differ, so the two numbers are not a head-to-head comparison.</p>
     </div>
   </section>
 
   <footer>
     <span>John Azer, December 2026</span>
-    <a href="https://github.com/jazrs1/hurricane-intensity">Code on GitHub</a>
-    <a href="https://www.nhc.noaa.gov/data/#hurdat">HURDAT2 best track</a>
+    <a href="https://github.com/jazrs1/hurricane-intensity">Part 1 code</a>
+    <a href="https://github.com/jazrs1/tc-analogs-public">Part 2 code</a>
+    <a href="https://www.nhc.noaa.gov/data/#hurdat">NOAA storm record</a>
   </footer>
 
 </main>

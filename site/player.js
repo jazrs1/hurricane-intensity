@@ -11,7 +11,7 @@ const $ = (id) => document.getElementById(id);
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const two = (n) => String(n).padStart(2, "0");
 const day = (d) => d.getUTCDate() + " " + MONTHS[d.getUTCMonth()];
-const signed = (v) => (v < 0 ? "\u2212" : "+") + Math.abs(v).toFixed(0);
+const signed = (v) => (Math.round(v) ? (v < 0 ? "\u2212" : "+") : "") + Math.abs(v).toFixed(0);
 
 function storm(frames) {
   const view = $("view"), chart = $("chart"), range = $("scrub"), play = $("play");
@@ -86,7 +86,7 @@ function storm(frames) {
     }
     el("text", { x: LEFT - 8, y: y(MAX) - 10, "text-anchor": "end" }, svg, "kt");
     el("line", { class: "mark", x1: LEFT, x2: W - RIGHT, y1: y(137), y2: y(137) }, svg);
-    el("text", { x: LEFT + 6, y: y(137) - 5 }, svg, "category 5 from 137 kt");
+    el("text", { x: LEFT + 6, y: y(137) - 5 }, svg, "category 5 starts at 137 kt");
     const step = W < 480 ? 2 : 1;
     for (let d = Math.ceil(t0 / 864e5) * 864e5, k = 0; d <= frames[last].ms; d += 864e5, k++) {
       if (k % step === 0) {
@@ -122,7 +122,7 @@ function storm(frames) {
     view.classList.toggle("away", near !== peak);
     const missing = !loaded && (failed.has(sheetOf(i)) || failed.has(sheetOf(Math.min(i + 1, last))));
     view.querySelector("p").textContent = missing ? "This hour didn\u2019t load" : "Loading this hour";
-    const note = missing ? "Some satellite frames didn\u2019t load. Press play or the chart to try again." : NOTE;
+    const note = missing ? "Some satellite images didn\u2019t load. Press play or the chart to try again." : NOTE;
     if ($("note").textContent !== note) $("note").textContent = note;
     if (!loaded) view.classList.remove("live"); // at the peak, that uncovers the still in the HTML
     else {
@@ -144,9 +144,9 @@ function storm(frames) {
     $("truth").textContent = f.truth.toFixed(0);
     $("pred").textContent = f.pred.toFixed(0);
     $("diff").textContent = signed(Math.round(f.pred) - Math.round(f.truth));
-    $("kind").textContent = f.is_interpolated ? "interpolated" : "six-hourly fix";
+    $("kind").textContent = f.is_interpolated ? "filled in" : "recorded";
     $("when").textContent = `${day(f.date)}, ${two(f.date.getUTCHours())}:${two(f.date.getUTCMinutes())} UTC`;
-    view.setAttribute("aria-label", `Infrared frame of Hurricane Ian, ${day(f.date)} 2022, best track ${f.truth.toFixed(0)} knots.`);
+    view.setAttribute("aria-label", `Satellite image of Hurricane Ian, ${day(f.date)} 2022, NOAA record ${f.truth.toFixed(0)} knots.`);
   }
 
   function go(p) {
@@ -154,7 +154,7 @@ function storm(frames) {
     const i = Math.round(at), f = frames[i];
     range.value = i;
     draw();
-    range.setAttribute("aria-valuetext", `${day(f.date)}, ${two(f.date.getUTCHours())}:${two(f.date.getUTCMinutes())} UTC. Best track ${f.truth.toFixed(0)} knots${f.is_interpolated ? ", interpolated" : ""}, model ${f.pred.toFixed(0)} knots.`);
+    range.setAttribute("aria-valuetext", `${day(f.date)}, ${two(f.date.getUTCHours())}:${two(f.date.getUTCMinutes())} UTC. NOAA record ${f.truth.toFixed(0)} knots${f.is_interpolated ? ", filled in" : ""}, model ${f.pred.toFixed(0)} knots.`);
   }
 
   // --- playing ----------------------------------------------------------------------------------------------------------
@@ -261,19 +261,22 @@ fetch("frames/ian.json")
   .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
   .then((data) => storm(data.frames.slice().sort((a, b) => a.index - b.index)))
   .catch(() => {
-    if ($("chart").hidden) $("note").textContent = "The hour-by-hour data didn\u2019t load, so this is only the peak frame. Reload to try again.";
+    if ($("chart").hidden) $("note").textContent = "The hour-by-hour data didn\u2019t load, so this is only the peak. Reload to try again.";
   });
 
 // --- the section being read, in the top bar ---------------------------------------------------------------------------------
 {
   const nav = document.querySelector(".bar nav");
   const links = [...nav.querySelectorAll('a[href^="#"]:not([href="#top"])')];
+  // phones show only the two parts, so a hidden section counts toward its part
+  const shown = (i) => { while (i > 0 && !links[i].offsetWidth) i--; return i; };
   const sections = links.map((a) => document.querySelector(a.getAttribute("href")));
   let current = null;
   const mark = () => {
     let i = -1;
     sections.forEach((s, k) => { if (s.getBoundingClientRect().top < innerHeight * 0.35) i = k; });
     if (scrollY + innerHeight >= document.documentElement.scrollHeight - 4) i = sections.length - 1;
+    i = shown(i);
     if (links[i] === current) return;
     current?.removeAttribute("aria-current");
     current = links[i];
