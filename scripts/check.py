@@ -59,7 +59,7 @@ MAIN_SHA = "fbb39c4"  # I6: main and origin/main are this commit, or a descendan
 # approved by John 2026-11-12), b6d2c46 (v2 section, approved by John 2026-12-17),
 # fa30319 (v2 by-basin and PDAL wording, approved by John 2026-12-19). site/ at HEAD must be the last one's
 # tree exactly; main and origin/main may carry any.
-REVIEWED_SITE_SHAS = ("0f54536", "7092cf1", "097ba93", "b6d2c46", "fa30319")
+REVIEWED_SITE_SHAS = ("0f54536", "7092cf1", "097ba93", "b6d2c46", "fa30319", "56f9399")
 
 # I1: the protected files (FEATURES.md). Their expected hashes come from COORDINATOR.md, never from this repo.
 PROTECTED_PATHS = [

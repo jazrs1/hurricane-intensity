@@ -15,7 +15,7 @@ _spec.loader.exec_module(check)
 
 
 def test_pins():
-    assert (check.MAIN_SHA, check.REVIEWED_SITE_SHAS) == ("fbb39c4", ("0f54536", "7092cf1", "097ba93", "b6d2c46", "fa30319"))
+    assert (check.MAIN_SHA, check.REVIEWED_SITE_SHAS) == ("fbb39c4", ("0f54536", "7092cf1", "097ba93", "b6d2c46", "fa30319", "56f9399"))
 
 
 class Repo:
