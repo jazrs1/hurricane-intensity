@@ -208,3 +208,7 @@ learned" are in `results/storms/`, `results/variety/` and
 A second version asks whether similar past storms predict the next 24 hours of
 intensity change better than direct regression:
 [tc-analogs-public](https://github.com/jazrs1/tc-analogs-public).
+
+## License
+
+MIT, see [LICENSE](LICENSE).
