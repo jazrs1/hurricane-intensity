@@ -194,3 +194,7 @@ learned" are in `results/storms/`, `results/variety/` and
 `results/imbalance/`, each with a `findings.md`.
 
 v2 — a research version — is in progress.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
