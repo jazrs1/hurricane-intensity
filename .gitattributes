@@ -32,3 +32,5 @@ logs/v2_recipe/runs/*.json -text
 logs/v2_recipe/aborted/** -text
 results/v2_recipe/* -text
 reports/decisions/V2-*.md -text
+# ATCF snapshots for the 2026-2027 clean test: manifest.json holds each file's SHA-256, so keep the bytes exactly as NHC sent them.
+snapshots/** -text

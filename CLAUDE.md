@@ -28,6 +28,8 @@ The follow-up research, tc-analogs-public, imports this package at commit
 - Held-out storms stay held out: don't open, score or summarize anything under `data/hep_sealed`, the storms in
   `storms_holdout_hep.txt`, or their notes (`reports/v2_survey/hep/`, `reports/decisions/HEP.md`, `N1.md`). Don't
   rerun the 2025 test.
+- `snapshots/` holds the unread 2026 storm records, a backup answer key for the next test. Never open, print or summarize
+  those files; only the 2026-2027 protocol's step 4 may.
 - Never change a published number without a findings file that says so.
 - `train.py`, `dataset.py`, `crop.py`, `excluded_crops.txt` and the storm lists are pinned by hash in the frozen
   recipe (`scripts/run_v2_recipe.py`). Changing one needs John's yes.

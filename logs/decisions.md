@@ -3699,3 +3699,13 @@ Decided by John. No build, download or training.
   storms sum to 2081 frames; the EP counts are pre-build grid frames,
   and the build re-applies the floor and reports the built total
   without reselecting.
+
+2026-12-26, 14:55. December 2026 ATCF snapshot: script and timing. No label file read.
+- John approved the snapshot on 2026-10-21 (18:37 entry) and confirmed on 2026-12-26 that it should run now.
+- **Late against the plan.** protocol_draft.md section 2 asked for the first half of December. No snapshot was found in the
+  repo on 2026-12-26, so it is taken after that date. It is still well before last season's archive rewrite (2026-03-06 for
+  2025). NHC's best-track folder listed ten 2026 Atlantic storms, bal01 to bal10 (page as stored on 2026-12-09); only file
+  names, dates and sizes were seen.
+- How: scripts/snapshot_atcf.py copies the b-decks, a-decks and Tropical Cyclone Report list with a SHA-256 each. It prints no
+  record. It saves nothing unless every storm has both files.
+- Use is unchanged: the snapshot stays unread, and is read only if the backup fires at the protocol's section 8 step 4.
